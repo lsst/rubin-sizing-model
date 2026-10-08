@@ -76,9 +76,9 @@ figure is stated in two places.
 
 | Tab | Role | Contents |
 |---|---|---|
-| **Key Numbers** | reference | Sizing and data-product inputs: observing, DRP compute, storage basis, tape, Alert Production, user/DAC, database, fleet, facility shares, and the dataset-type breakdown the campaign total is summed from. |
+| **Key Numbers** | reference | Sizing and data-product inputs: observing, DRP compute, storage basis, tape, Prompt Processing, user/DAC, database, fleet, facility shares, and the dataset-type breakdown the campaign total is summed from. |
 | **Cost Inputs** | reference | Costs only: unit prices, hardware lifetimes, historic purchases by fiscal year, the current year's actual requests. |
-| **All at USDF** | calculated | Single-site scenario — DRP compute in core-hours, node-days and peak cores; the on-floor disk build-up; cumulative tape; Alert Production and services; file counts. |
+| **All at USDF** | calculated | Single-site scenario — DRP compute in core-hours, node-days and peak cores; the on-floor disk build-up; cumulative tape; Prompt Processing and services; file counts. |
 | **Facility Split** | calculated | The same workload split across partner facilities, with per-year shares and capacity checks. |
 | **Qserv** | calculated | Cluster specification, catalogue-driven database size, and node projection. |
 | **DF Template** | calculated | Blank-fill calculator so another facility can size its own share. |

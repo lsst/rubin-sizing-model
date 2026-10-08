@@ -54,7 +54,7 @@ drp:
   dr2_multiplier: 2.0
 
 # ---------------------------------------------------------------------------
-# Alert Production (from existing sizing spreadsheet Compute tab)
+# Prompt Processing, including alerts (from existing sizing spreadsheet Compute tab)
 # ---------------------------------------------------------------------------
 alert_production:
   ap_cores: 1188                 # alert production cores (Compute!$F$27)
@@ -713,21 +713,21 @@ tex_tables:
     - name: smComputeInputs
       tab: key_numbers
       label_width: '0.55\textwidth'
-      caption: "Observing and DRP compute inputs to the operations model, with the USDF batch fleet."
+      caption: "Observing and DRP compute inputs, and the USDF batch fleet. The batch fleet runs DRP only; Prompt Processing runs on Kubernetes (\\tabref{tab:smServiceInputs})."
       rows: [nights, visits, img_tb, raw_comp, input_tb, dr1_nd, dr1_visits, yr_scale, dr1_ch, ch_per_tb, dp2_nd,
              cores_node, window, idle, rsp, pilot_nd, safety,
              batch_nodes, milano, torino, speedup, milano_eq]
     - name: smStorageInputs
       tab: key_numbers
       label_width: '0.55\textwidth'
-      caption: "Storage and tape inputs. The campaign total is summed from the DR1 dataset-type breakdown; the live-intermediate fraction is unmeasured."
+      caption: "Storage and tape inputs. The campaign total is summed from the DR1 dataset-type breakdown; the live-intermediate fraction is unmeasured. Prompt Processing products share the same disk, so they are included here; Prompt Processing compute is in \\tabref{tab:smServiceInputs}."
       rows: [dp2_out, dp2_rel, bytes_written, retained_est, retained, intermediates, livef, retwin,
              rawcal, t1, t2, other, installed_pb,
              tape_copies, tape_rel, tape_backup, tape_pre, tape_owned]
     - name: smServiceInputs
       tab: key_numbers
       label_width: '0.55\textwidth'
-      caption: "Alert Production, user and staff compute, and APDB inputs (USDF only)."
+      caption: "Prompt Processing (including alert distribution), user and staff compute, and APDB inputs (USDF only). These run on Kubernetes, not the batch fleet."
       rows: [ap_cores, alerts_visit, k8s_cores_node, k8s_nodes, dac_frac, staff_frac,
              int_nodes, int_cores, apdb_ref_tb, apdb_ref_visits, cass_nodes, apdb_backup]
     - name: smQservInputs
@@ -761,14 +761,14 @@ tex_tables:
       tab: pricing_split
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware."
+      caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
       rows: [d_cores, b_nodes, b_cost, k_need, k_buy, k_rebuy, k_cost, t_cost, q_k8s_cost,
              q_cost, hw, hosting, overhead, total_m, cumulative]
 
     - name: smCompute
       tab: all_at_usdf
       label_width: '0.19\textwidth'
-      caption: "DRP compute with all processing at the USDF, in core-hours, node-days and peak concurrent cores, by operations year. The first column is DP2 as run."
+      caption: "DRP compute with all processing at the USDF, in core-hours, node-days and peak concurrent cores, by operations year. The first column is DP2 as run. Prompt Processing is not included (\\tabref{tab:smServices})."
       rows: [survey_years, input_tb, core_hours, node_days, peak_cores, ch_safety,
              nodes_needed, fleet_eq, utilization]
     - name: smStorage
@@ -782,7 +782,7 @@ tex_tables:
       rows: [tape_raw, tape_relc, tape_bk, tape_fp, tape_avail, tape_buy_cum, tape_buy]
     - name: smServices
       tab: all_at_usdf
-      caption: "Alert Production, user, staff and APDB resources at the USDF, by operations year."
+      caption: "Prompt Processing, user, staff and APDB resources at the USDF, by operations year. All run on Kubernetes."
       rows: [ap, ap_nodes, dac, staff, interactive, svc_util, apdb_tb, apdb_bk, cass]
     - name: smQserv
       tab: qserv
@@ -798,7 +798,7 @@ tex_tables:
       tab: pricing_forecast
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests."
+      caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
       rows: [b_nodes, b_cost, k_buy, k_rebuy, k_cost, t_add, t_cost, q_k8s, q_k8s_cost,
              q_nodes, q_cost, hw, hosting, overhead, total_m, cumulative]
 
@@ -972,8 +972,8 @@ workbook:
           - {key: livef, label: Live-intermediate fraction (HIGH WATERMARK), param: dr1_storage_basis.live_intermediate_fraction, unit: fraction, format: pct, yellow: true, note: "UNMEASURED. Fraction of intermediates resident at once; dominates the disk budget"}
           - {key: retwin, label: Release retention window, param: dr1_storage_basis.release_retention_drs, unit: releases, format: int, yellow: true, note: "how many data releases stay on floor"}
           - {key: rawcal, label: Raw + calibration per survey year, param: dr1_storage_basis.raw_plus_calib_tb_per_year, unit: TB, format: int, note: "science + calibration + engineering frames, compressed"}
-          - {key: t1, label: Prompt Tier-1 per year, param: dr1_storage_basis.prompt_tier1_tb_per_year, unit: TB, format: int, note: "5.6 TB/night x 300 nights, long-term retention"}
-          - {key: t2, label: Prompt Tier-2 (rolling), param: dr1_storage_basis.prompt_tier2_tb, unit: TB, format: int, note: "6.0 TB/night x 30-day window"}
+          - {key: t1, label: Prompt Processing products, Tier 1 per year, param: dr1_storage_basis.prompt_tier1_tb_per_year, unit: TB, format: int, note: "5.6 TB/night x 300 nights, long-term retention"}
+          - {key: t2, label: Prompt Processing products, Tier 2 (rolling), param: dr1_storage_basis.prompt_tier2_tb, unit: TB, format: int, note: "6.0 TB/night x 30-day window"}
           - {key: other, label: Other on-floor allowance, param: dr1_storage_basis.other_onfloor_fraction, unit: fraction, format: pct, yellow: true, note: "user areas, APDB, sims, misc — applied to the on-floor total"}
       - title: TAPE / ARCHIVE (cumulative — archived data is never deleted)
         rows:
@@ -983,9 +983,9 @@ workbook:
           - {key: tape_pre, label: Archive already on the floor (HPSS), param: tape_onfloor.hpss_archive_in_use_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED: only a fraction of this could be independently attested"}
           - {key: tape_tsm, label: TSM backup already on the floor, param: tape_onfloor.tsm_backup_in_use_tb, unit: TB, format: int, note: "reference only: not projected forward"}
           - {key: tape_owned, label: Tape capacity assumed available to Rubin, param: tape_onfloor.available_capacity_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED. From a hedged reading of a shared-facility accounting system; the facility is multi-tenant and library slots / drive bandwidth are shared. Set to 0 for the no-headroom case"}
-      - title: ALERT PRODUCTION / PROMPT (USDF only — partner facilities do not run AP)
+      - title: PROMPT PROCESSING, INCLUDING ALERTS (USDF only — partner facilities do not run it)
         rows:
-          - {key: ap_cores, label: Alert Production cores, param: alert_production.ap_cores, unit: cores, format: int, note: "runs nightly on Kubernetes, not on the batch fleet"}
+          - {key: ap_cores, label: Prompt Processing cores, param: alert_production.ap_cores, unit: cores, format: int, note: "runs nightly on Kubernetes, not on the batch fleet"}
           - {key: alerts_visit, label: Alerts per visit, param: alert_production.alerts_per_visit, unit: alerts, format: int, note: "about 7M alerts per night at 700 visits"}
           - {key: k8s_cores_node, label: Cores per K8s node, param: current_fleet.k8s.cores_per_node, unit: cores, format: int, yellow: true, note: "planner figure; the hardware is 32c/64HT — reconciliation pending"}
       - title: USER / RSP / DAC COMPUTE (USDF only)
@@ -1121,7 +1121,7 @@ workbook:
           - {key: live_inter, label: "On floor: live intermediates (peak)", unit: PB, format: dec1}
           - {key: on_rel, label: "On floor: retained releases (sliding window)", unit: PB, format: dec1}
           - {key: on_raw, label: "On floor: raw + calibration, cumulative", unit: PB, format: dec1}
-          - {key: on_prompt, label: "On floor: prompt products (Tier-1 cumulative + Tier-2)", unit: PB, format: dec1}
+          - {key: on_prompt, label: "On floor: Prompt Processing products (Tier 1 cumulative + Tier 2)", unit: PB, format: dec1}
           - {key: subtotal, label: Subtotal of modelled datasets, unit: PB, format: dec1}
           - {key: other_pb, label: "Other / misc allowance (user areas, APDB, sims)", unit: PB, format: dec1, note: "a percentage of the subtotal above rather than itemised lines, because per-year user and sims arrays would be raw inputs on a calculated tab"}
           - {key: onfloor_pb, label: ON-FLOOR DISK NEED (drives purchases), unit: PB, format: dec1, style: bold}
@@ -1137,10 +1137,10 @@ workbook:
           - {key: tape_avail, label: Tape capacity assumed available (UNVERIFIED), unit: TB, format: int, style: link}
           - {key: tape_buy_cum, label: Cumulative tape capacity to buy, unit: TB, format: int}
           - {key: tape_buy, label: Tape purchased this FY, unit: TB, format: int}
-      - title: ALERT PRODUCTION AND SERVICES (USDF only — not shared with partner facilities)
+      - title: PROMPT PROCESSING AND SERVICES (USDF only — not shared with partner facilities)
         rows:
-          - {key: ap, label: Alert Production cores, unit: cores, format: int, style: link}
-          - {key: ap_nodes, label: Alert Production K8s nodes, unit: nodes, format: int}
+          - {key: ap, label: Prompt Processing cores, unit: cores, format: int, style: link}
+          - {key: ap_nodes, label: Prompt Processing K8s nodes, unit: nodes, format: int}
           - {key: dac, label: DAC / LSP cores (share of DRP peak), unit: cores, format: int}
           - {key: staff, label: Staff cores, unit: cores, format: int}
           - {key: interactive, label: Interactive nodes, unit: nodes, format: int, style: link}
@@ -1158,7 +1158,7 @@ workbook:
       - "BYTES WRITTEN and ON-FLOOR NEED are different quantities. The first is everything the campaign writes over its processing run. The second is what has to be resident on disk at once, and is what gets purchased: most intermediates are created and deleted during the run, so only the Key Numbers live-intermediate fraction is resident simultaneously, plus retained releases, raw data and prompt products, scaled by the other-on-floor allowance."
       - "The first operations year is the data preview as completed, comfortably inside the installed capacity."
       - "Tape is cumulative: raw data and every data release are preserved permanently, so the footprint only grows. Purchases start only once the footprint exceeds the tape capacity assumed available on Key Numbers. That capacity figure is UNVERIFIED: it comes from one hedged reading of a shared-facility accounting system, and the facility is multi-tenant, so owning media does not reserve library slots or drive bandwidth. Set it to 0 to see the conservative case, which roughly triples the tape purchase."
-      - "Alert Production, DAC/RSP and interactive capacity are local-only obligations that partner facilities do not share; they run on the Kubernetes and interactive fleets rather than on batch, so they are shown against K8s capacity rather than added to batch purchases."
+      - "Prompt Processing, DAC/RSP and interactive capacity are local-only obligations that partner facilities do not share; they run on the Kubernetes and interactive fleets rather than on batch, so they are shown against K8s capacity rather than added to batch purchases."
       - "User areas, APDB, sims and misc headroom are carried inside the other on-floor allowance on Key Numbers rather than as separate lines. Network/WAN is not modelled pending measured throughput figures. Every cell on this tab is a formula over Key Numbers."
 
   facility_split:
@@ -1258,7 +1258,7 @@ workbook:
       k_need: On-floor disk need at USDF (less live intermediates held at partners)
     notes:
       - "WHAT THIS TAB PRICES — USDF's own hardware when Data Release Production is shared with France (CC-IN2P3) and the UK (UKDF) at the year-by-year shares on Facility Split. Partner facilities' hardware is NOT priced: no partner price quotes are held, and each partner buys its own."
-      - "WHAT STAYS AT USDF — Alert Production, the Data Access Centre, Qserv, Kubernetes services, raw data and the retained data-release products, on disk and on tape. Those lines are identical to All at USDF Pricing. Partner Qserv deployments are partner costs and are not included."
+      - "WHAT STAYS AT USDF — Prompt Processing, the Data Access Centre, Qserv, Kubernetes services, raw data and the retained data-release products, on disk and on tape. Those lines are identical to All at USDF Pricing. Partner Qserv deployments are partner costs and are not included."
       - "WHAT CHANGES — batch compute follows USDF's share of peak cores, so the existing fleet covers more years before growth purchases start. On-floor disk excludes the live intermediates held at partner facilities during their share of each campaign."
       - "STRUCTURE — the other/misc allowance is NOT reduced for the split: the user areas, APDB and simulation output it stands in for are hosted at USDF whoever processes. Only the partners' live intermediates are removed."
       - "The first column uses the recorded actual requests from Cost Inputs, as on All at USDF Pricing. Batch refresh, disk re-buy and Qserv purchase rules are identical to that tab."
