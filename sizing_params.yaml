@@ -1,377 +1,167 @@
 # =============================================================================
-# Rubin Observatory USDF Sizing Model -- Tunable Parameters
+# Rubin data facility sizing model: parameters
 # =============================================================================
-# Edit numbers here; re-run generate_sizing_model.py to regenerate the xlsx.
-# The Python script itself should never need editing.
+# Every input number, label and note. generate_model.py turns this file into
+# the workbook and, with --emit-tex, the LaTeX tables.
 # =============================================================================
 
-# ---------------------------------------------------------------------------
-# General
-# ---------------------------------------------------------------------------
 general:
-  start_fiscal_year: 2026        # FY corresponding to LOY1
-  num_loy: 10                    # LOY1 through LOY10
-  scale_year: 2026               # year used as baseline for price factor scaling
+  start_fiscal_year: 2026        # fiscal year of operations year 1 (LOY1)
+  num_loy: 10                    # operations years modelled
 
 # ---------------------------------------------------------------------------
-# DRP Estimates (from DRP Resource Usage Estimates, Jim Bosch)
-# Numbers calibrated against actual DP2 measurements and DR1 projections.
+# DRP compute and storage
+# Source: DRP Resource Usage Estimates (Confluence DM 1062404112).
 # ---------------------------------------------------------------------------
 drp:
-  # DRP core-hours = input TB x cumulative survey years x core-hours per input TB.
-  # Core-hours per input TB is DERIVED on Key Numbers from the two figures below,
-  # both taken from the same estimate so the calibration is like-for-like:
-  #   DRP Resource Usage Estimates (Confluence DM 1062404112), section 1.2.4,
-  #   runtimes from DM-53697 (v30_0_0_rc2), Milano, 120 cores/node, for the
-  #   first year of baseline_v5.0.0 (section 1.2.5).
-  # The earlier w_2025_41 estimate (section 1.2.3, ~5,700 node-days) is superseded;
-  # the increase comes from 4-5 tasks, two of them absent from w_2025_41.
+  # DR1 estimate, section 1.2.4: v30_0_0_rc2 runtimes (DM-53697) on Milano,
+  # 120 cores/node, for the first year of baseline_v5.0.0 (section 1.2.5).
+  # Core-hours per input TB is derived from these two figures on Key Numbers.
   dr1_node_days: 11000
-  dr1_estimate_visits: 188340      # NOT nights x visits/night: the estimate's own visit list
-  commissioning_carryover_ch: 0    # no carry-over assumed
-  dp2_node_days: 970               # DP2 actual: 970 node-days @ 120 cores/node (~2.79M core-hours).
-                                   # CORRECTED Aug 2026 from DP2 performance metrics (was 650).
-                                   # DP2 was processed ENTIRELY on Milano nodes.
-  torino_per_core_speedup: 2.0     # Rubin pipelines run ~2x faster per core on Torino vs Milano
-                                   # across all tasks (+60% base clock, higher memory bandwidth).
-                                   # Use for Milano-equivalent capacity accounting.
+  dr1_estimate_visits: 188340      # the estimate's own visit list
+  dp2_node_days: 970               # DP2 as run, all on Milano (DP2 performance metrics)
+  torino_per_core_speedup: 2.0     # Torino vs Milano, per core, across all tasks
   safety_margin: 1.5
   cores_per_node: 120
-  # Task wall / CPU from DRP Resource Usage Estimates (DM stats). Does NOT include idle
-  # between tasks, inter-stage evaluation, or calendar stretch (K-T Mar 2026 — CM to refine).
-  wall_to_cpu_ratio: 1.14
-  # Multiplier on DRP concurrent cores: same effect as lower “productive” hours in the
-  # processing window. K-T: 1.14 is task-level only; inter-stage gaps are extra. Placeholder
-  # between suggested 1.3–1.5 until CM supplies a value.
+  # Multiplier on peak cores for idle time between tasks and pipeline stages.
+  # Measured task wall/CPU is ~1.14; inter-stage gaps are not measured.
   idle_and_inter_stage_multiplier: 1.35
   processing_window_days: 200
-  # Storage totals from DRP Resource Usage Estimates (with lossy compression):
-  dp2_storage_total_pb: 7.43      # DP2 total DRP output (compressed, ~30k visits)
-  dp2_storage_release_pb: 0.32    # DP2 release products (compressed)
-  dr1_storage_total_pb: 47        # DR1 total DRP output (compressed, 188,340-visit estimate)
-  dr1_storage_release_pb: 1.6     # DR1 release products (compressed)
-  dr1_storage_nocomp_pb: 52       # DR1 total without compression (for reference)
-  dr2_multiplier: 2.0
+  dp2_storage_total_pb: 7.43      # DP2 DRP output, compressed (section 1.1.3)
+  dp2_storage_release_pb: 0.32    # DP2 release products, compressed
 
 # ---------------------------------------------------------------------------
-# Prompt Processing, including alerts (from existing sizing spreadsheet Compute tab)
+# Prompt Processing, including alerts. Runs on Kubernetes at the USDF.
 # ---------------------------------------------------------------------------
 alert_production:
-  ap_cores: 1188                 # alert production cores (Compute!$F$27)
-  alerts_per_visit: 10000        # Rubin Key Numbers ("alerts per image")
+  ap_cores: 1188
+  alerts_per_visit: 10000        # Rubin Key Numbers
 
-# Network / WAN is deliberately NOT modelled. Real throughput figures for the
-# hybrid DAC / WAN exist in Slack discussions but have not been gathered yet;
-# rather than carry guessed IDAC copy counts and peak factors, the section was
-# removed (Sep 2026). Add it back once the measured numbers are in hand.
 # ---------------------------------------------------------------------------
-# APDB off-site backup (Cassandra -> S3)
+# APDB off-site backup (Cassandra to S3)
 # ---------------------------------------------------------------------------
 apdb:
-  offsite_backup_10yr_tb: 100    # order-of-magnitude projection; ~0.5 TB today
+  offsite_backup_10yr_tb: 100    # order-of-magnitude projection
 
 # ---------------------------------------------------------------------------
-# Tape already on the floor at S3DF (Slack #usdf-team, 2026-03-19)
-#   "Rubin has this in use: HPSS archive 8.2 PB across 422 LTO-8 and 141 LTO-9
-#    tapes; TSM backup 10.8 PB across 428 LTO-8 and 373 LTO-9 tapes.
-#    Rubin owns 1400 LTO-8 and 2750 LTO-9 tapes."
-# Owned capacity at native densities (LTO-8 = 12 TB, LTO-9 = 18 TB):
-#   1400 x 12 + 2750 x 18 = 16,800 + 49,500 = 66,300 TB.
-#
-# *** TREAT THIS AS UNVERIFIED. ***
-# The thread does not stand up to scrutiny as a budget input:
-#   - Adam Bolton's question was "What is Rubin's current tape-storage usage?
-#     (Is that knowable?)" — even the USDF lead was unsure it could be
-#     determined.
-#   - Wei Yang, who performs the archiving, accounted for only ~1.65 PB
-#     (~450 TB raw + ~1.2 PB old NCSA data) of the 8.2 PB reported.
-#   - Lance prefixed the figures with "If I'm reading the info correctly".
-#   - The 5x discrepancy was never reconciled.
-# S3DF is multi-tenant, so "owns" may mean media purchased on Rubin's behalf,
-# a pool allocation, or an accounting attribution. Even if the media is
-# Rubin's, library slots, drive bandwidth and HPSS/TSM service capacity are
-# shared and are not reserved by owning tapes.
-# ACTION: confirm with Lance Nakata / Yemi Adesanya before relying on this.
-# Set available_capacity_tb to 0 to see the no-headroom (conservative) case.
-#
-# NOTE: S3DF tape is at SLAC, so it is NOT an off-site copy.
+# Tape at S3DF. S3DF tape is on site, so it is not an off-site copy.
+# hpss_archive_in_use_tb and available_capacity_tb are UNVERIFIED readings of
+# shared-facility accounting; only part of the archive has been confirmed.
+# available_capacity_tb is owned LTO media at native density
+# (1400 x 12 TB + 2750 x 18 TB). Owning media does not reserve library slots
+# or drive bandwidth. Set it to 0 for the no-headroom case.
 # ---------------------------------------------------------------------------
 tape_onfloor:
-  raw_copies_on_tape: 1             # copies of raw+calib held here; others live at partner sites
-  release_archive_fraction: 1.0     # 1.0 = every data release preserved permanently
-  onfloor_backup_fraction: 0.0      # NEW backup modelled on top of the existing system
-  hpss_archive_in_use_tb: 8200      # the actual archive
-  tsm_backup_in_use_tb: 10800       # separate backup system, already in use
-  available_capacity_tb: 66300      # UNVERIFIED — see caveat above; 0 = assume none
-  lto8_owned: 1400
-  lto9_owned: 2750
-  lto8_native_tb: 12
-  lto9_native_tb: 18
+  raw_copies_on_tape: 1             # further raw copies are held at partner facilities
+  release_archive_fraction: 1.0     # fraction of each data release archived
+  onfloor_backup_fraction: 0.0      # backup beyond the existing TSM system
+  hpss_archive_in_use_tb: 8200
+  tsm_backup_in_use_tb: 10800       # existing backup system; reference only
+  available_capacity_tb: 66300
 
 # ---------------------------------------------------------------------------
-# Compute Scaling Fractions
+# User and staff compute, as fractions of DRP peak
 # ---------------------------------------------------------------------------
 compute_fractions:
-  dac_drp_fraction: 0.10         # DAC/LSP cores = 10% of DRP cores
-  staff_dac_fraction: 0.10       # Staff LSP cores = 10% of DAC cores
+  dac_drp_fraction: 0.10         # Data Access Centre / RSP
+  staff_dac_fraction: 0.10       # staff, as a fraction of the DAC figure
 
-# Developer / pilot / RSP-adjacent batch load (K-T Mar 2026: confirm with Yusra / CM;
-# AOS and Solar System also use significant batch time).
+# Other batch load at the USDF
 developer_pilot:
-  # Extra node-days of batch per survey year (spread from ~165 node-days “at present” / 3 yr).
-  additional_node_days_per_year: 55
-  # Added on top of DRP concurrent cores after idle multiplier (~1% USDF-RSP class load).
-  usdf_rsp_extra_fraction_of_drp_concurrent: 0.01
+  additional_node_days_per_year: 55                # developer and pilot runs
+  usdf_rsp_extra_fraction_of_drp_concurrent: 0.01  # added to peak cores, USDF only
 
 # ---------------------------------------------------------------------------
-# Prompt Products (RFC-1134)
-# ---------------------------------------------------------------------------
-prompt:
-  tier1_tb_per_night: 5.6        # long-term retention (preliminary_visit_image + difference_image etc.)
-  tier2_tb_per_night: 6.0        # short-term retention (30-day rolling)
-  tier2_retention_days: 30
-  dr1_target_year: 2027          # DR1 at LOY2 (~12-14 months after survey start) -- Tier 1 accumulates until this year
-
-# ---------------------------------------------------------------------------
-# Qserv (confirmed via #dm-qserv thread 2026-07-30, /proc/cpuinfo capture)
-# Deployments Jul 2026: 35-node K8s prod + 35-node K8s int + 6-node Docker int.
-# Most USDF K8s nodes share this hardware configuration.
+# Qserv
 # ---------------------------------------------------------------------------
 qserv:
-  current_nodes: 92              # Mar 2026 snapshot (15 Docker + 77 K8s v-cluster); Jul 2026: 35 prod K8s
-  prod_nodes_dp2: 35             # K8s prod deployment serving DP2 (confirmed 2026-07-30)
-  cpu_model: "AMD EPYC 7543P"    # single socket, confirmed from /proc/cpuinfo 2026-07-30
-  cores_per_node: 32             # physical cores
-  hardware_threads_per_node: 64  # HT enabled (siblings: 64)
-  ram_gb_per_node: 256
-  nvme_slots_populated: 12       # out of 24 total slots (half-populated; can double raw capacity)
-  nvme_slots_total: 24
-  storage_tb_per_node: 32        # raw, with 12 slots
-  effective_tb_per_node: 64      # ~2x via ZFS automatic compression on data filesystems
-  max_storage_tb_per_node: 64    # raw, if all 24 slots populated (~128 TB effective w/ ZFS)
-  internal_network: "100 GbE"
-  # PLANNING ASSUMPTION, not a measurement. The deployment whose dashboard the
-  # measured figures come from runs at 2, confirmed two ways: the all-replicas
-  # total is exactly 2x the unique-chunk total, and the replica chunk count is
-  # 2x the unique chunk count. Production is intended to run at 3. Sizing uses
-  # the intended production value, because procurement has to cover it.
-  # Every on-disk catalogue figure scales linearly with this. At 2: -33%.
+  current_nodes: 92              # Qserv-class nodes in service
+  # Production replication. Every on-disk catalogue figure scales with it.
   replication_factor: 3
-  # What the measured deployment actually runs at. Recorded so the measured
-  # anchor below is not misread; not used in any formula.
-  replication_factor_measured: 2
-  # Calibration between the LDM-141 logical row sizes above and what Qserv
-  # stores, BEFORE filesystem compression.
-  #
-  # Set to 1.0 deliberately. The previous 0.3167 came from ingest CSVs
-  # (19 TB compressed / 60 TB uncompressed), which measures a CSV-to-binary
-  # format change, not what Qserv does to a row. Worse, it double-counted
-  # compression: ZFS already doubles capacity on the hardware side, and that
-  # is carried in qserv_data_per_node below. Compression belongs on the
-  # capacity side or the volume side, not both.
-  #
-  # Still unanchored in the sense that no per-table row counts exist to
-  # confirm Qserv stores LDM-141 row bytes one-for-one. 1.0 is the neutral
-  # assumption, not a measurement. Sensitivity at DR1, per copy:
-  # 1.0 -> ~1,450 TB, 0.32 -> ~460 TB.
+  # LDM-141 logical row bytes to stored bytes, before filesystem compression.
+  # 1.0: compression is applied on the capacity side (qserv_data_per_node).
   ldm_to_stored_factor: 1.0
-  # Independent DR1 catalogue estimate, one copy, PB. Used only as a
-  # calibration band on the Qserv tab; drives nothing.
+  # Independent DR1 catalogue estimate, one copy. Calibration only.
   dr1_independent_estimate_low_pb: 2
   dr1_independent_estimate_high_pb: 3
-  # Overlap regions are stored as a second table per chunk, holding rows from
-  # neighbouring chunks so near-neighbour joins stay local. They are additional
-  # bytes on top of the chunk tables.
-  # Measured overlap as a fraction of chunk bytes, across the three catalogues
-  # on the deployment: 5.9%, 14.1%, 23.7%. It does NOT track chunk count (the
-  # 86-chunk catalogue sits at 14.1%, the 1,478-chunk one at 5.9%) and the
-  # partitioning geometry is fixed, so it is not geometric either. What varies
-  # is the table mix: only director tables carry overlap, so a catalogue heavy
-  # in dependent tables dilutes the fraction. Defaulted to the data-preview
-  # value as the closest analogue to a data release.
+  # Overlap tables as a fraction of chunk bytes, measured on DP2. Only director
+  # tables carry overlap, so the fraction depends on the table mix.
   overlap_uplift: 0.237
-  # Measured anchor: Data Preview 2 on the production deployment.
-  # "Logical" = the unique-chunks total, i.e. before replication; the model
-  # applies the replication factor itself.
-  dp2_measured_logical_tb: 33.45   # data 30.2 TB + index 3.2 TB
-  dp2_measured_index_tb: 3.24      # index portion of the above
+  # Measured DP2 catalogue, one copy (unique chunks), including indexes.
+  dp2_measured_logical_tb: 33.45
+  dp2_measured_index_tb: 3.24
 
 # ---------------------------------------------------------------------------
-# Observing Parameters (from Rubin Key Numbers spreadsheet)
+# Observing and imaging (Rubin Key Numbers)
 # ---------------------------------------------------------------------------
 observing:
-  nights_per_year: 300             # assumed observing nights (2 wk planned + 2 wk unplanned outage)
-  visits_per_night: 700            # sim-based: 2.1M visits / 10yr / 300 nights (was 1000 pre-ops)
-  images_per_visit: 1              # snaps=1 per Rubin Key Numbers (was 2 during construction)
-  calibration_images_per_day: 450  # from Rubin Key Numbers (was 500 pre-ops)
-  engineering_fraction: 0.01       # engineering images = 1% of science images
+  nights_per_year: 300
+  visits_per_night: 700
 
-# ---------------------------------------------------------------------------
-# Image & Compression Parameters (from Rubin Key Numbers + DRP Resource Usage Estimates)
-# ---------------------------------------------------------------------------
 imaging:
-  lsstcam_image_size_tb: 0.00819222      # 8.19 GB logical per exposure (Key Numbers row 24)
-  raw_compression: 0.464                  # 3.8 GB on disk / 8.19 GB logical (Key Numbers rows 24,31)
-  # LSST Key Numbers wiki: compressed cal ~2.3 GB/exposure vs ~3.8 GB on-sky raw → 2.3/8.19 logical
-  calibration_compression: 0.281
-  lossy_compression: 0.27                 # from DRP doc: compressed/uncompressed visit_image ratio
-  # Per-visit DRP output constants from DRP Resource Usage Estimates (DR1 actual, uncompressed):
-  output_image_tb_per_visit: 0.01906      # DR1 visit_image: 4,003 TB / 210k visits
-  parquet_tb_per_visit: 0.00618           # DR1 non-image release: 1,297 TB / 210k visits
-  # Legacy HSC ratio (kept for reference; no longer used in output formulas):
-  lsstcam_to_hsc_ratio: 0.00936473464
+  lsstcam_image_size_tb: 0.00819222      # 8.19 GB logical per exposure
+  raw_compression: 0.464                  # 3.8 GB stored / 8.19 GB logical
 
-# ---------------------------------------------------------------------------
-# Storage Scaling Fractions and Constants
-# ---------------------------------------------------------------------------
+# APDB size scales with cumulative visits from this reference point.
 storage_fractions:
-  apdb_reference_tb: 4.5           # APDB reference total TB (OSS-REQ-0190 baseline)
-  apdb_reference_visits: 57000     # visits corresponding to the APDB reference TB
+  apdb_reference_tb: 4.5
+  apdb_reference_visits: 57000
 
 # ---------------------------------------------------------------------------
-# Catalog Row Sizes (from LDM-141)
+# Catalogue sizes (LDM-141). The per-year arrays are per data release:
+# entry 0 is DR1, one survey year.
 # ---------------------------------------------------------------------------
-# NOTE (Sep 2026): objects_per_year / sources_per_year / forced_sources_base_per_year
-# are DATA-RELEASE scale (entry 0 = DR1 = one full survey-year), NOT operations years.
-# They were previously read into the first loop-year column, which is the data
-# preview — a one-column shift that overstated that column by ~7x. The Qserv tab
-# now offsets them by one column and anchors the preview column on measured data.
 catalogs:
   object_row_bytes: 1896
   object_extra_row_bytes: 21005
   source_row_bytes: 467
   forced_source_row_bytes: 41
-  # Catalogue schemas widen from one data release to the next as measured
-  # columns are added. Rates implied by DMTN-135's construction-era projection:
-  # Object 3.02%, Object_Extra 3.00%, Source 3.12% per release; ForcedSource
-  # flat, because its schema is fixed. Applied PER RELEASE, not per calendar
-  # year -- the widening happens at a release boundary, so a slower release
-  # cadence does not make rows widen faster.
+  # Object, Object_Extra and Source rows widen by this much per release.
+  # ForcedSource is held flat.
   row_size_growth_per_release: 0.03
-  loy1_objects: 27500000000        # 27.5 billion
-  loy1_sources: 901000000000       # 901 billion
-  loy1_forced_sources: 2910000000000  # 2.91 trillion
   objects_per_year: [27500000000, 32500000000, 35700000000, 38200000000, 40300000000, 42200000000, 43800000000, 45300000000, 46400000000, 47400000000]
   sources_per_year: [901000000000, 1800000000000, 2700000000000, 3600000000000, 4510000000000, 5410000000000, 6310000000000, 7210000000000, 8110000000000, 9010000000000]
-  forced_sources_multiplier: 1.0   # Model!G8 in old sheet (multiplied by base values)
   forced_sources_base_per_year: [2910000000000, 6870000000000, 11300000000000, 16100000000000, 21300000000000, 26700000000000, 32400000000000, 38300000000000, 44100000000000, 50100000000000]
 
 # ---------------------------------------------------------------------------
-# Science Users
-# ---------------------------------------------------------------------------
-users:
-  count_per_year: [5000, 6000, 7000, 7500, 7500, 7500, 7500, 7500, 7500, 7500]
-  tb_per_user_per_year: [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3]
-
-# ---------------------------------------------------------------------------
-# Precursor / Reference Data (from Storage tab -- HSC RC2/PDR2, DC2)
-# ---------------------------------------------------------------------------
-precursor:
-  hsc_rc2_area_deg2: 8.5
-  hsc_rc2_input_images_tb: 0.8098272
-  hsc_rc2_output_images_tb: 2.4         # lossless compressed
-  hsc_rc2_output_coadd_tb: 0.675        # lossless compressed
-  hsc_rc2_output_catalogs_tb: 1.419
-  hsc_pdr2_input_images_tb: 93.3426312  # 2564358 CCDs * 18.2 MB
-  lsstcam_area_deg2: 17000
-  coadd_products: 2                      # deep and good-seeing
-
-# ---------------------------------------------------------------------------
-# Current Hardware on the Ground (2026 -- Rubin USDF specific)
-# Source: Adam Bolton (confirmed March 2026).
-#   145 total batch nodes: 110 Milano + 35 Torino. Both 120 cores.
-#   A few Milanos may have been redeployed to K8s.
+# USDF fleet (2026)
 # ---------------------------------------------------------------------------
 current_fleet:
   batch:
-    milano_nodes: 110            # Adam Bolton confirmed, March 2026
-    milano_cores_per_node: 120   # confirmed: both Milano and Torino are 120 cores
-    milano_ram_gb: 480           # usable RAM (K-T); not full DIMM nominal
-    torino_nodes: 35             # Adam Bolton confirmed, March 2026
-    torino_cores_per_node: 120   # confirmed: both Milano and Torino are 120 cores
-    torino_ram_gb: 720
+    milano_nodes: 110            # 120 cores each
+    torino_nodes: 35             # 120 cores each
   k8s:
-    nodes: 75                    # Initial k8s Capture, Rubin USDF row
-    cores_per_node: 48           # FY24 k8s Planner B22 — NOTE: most K8s nodes confirmed (Jul 2026)
-                                 # to be AMD EPYC 7543P (32c/64HT) like Qserv; 48 may be an
-                                 # allocatable-cores planning figure. TO RECONCILE (DM-54218).
-    ram_gb_per_node: 256         # K8s node RAM
+    nodes: 75
+    cores_per_node: 48           # planning figure; deployed nodes have 64 threads (DM-54218)
   interactive:
-    nodes: 11                    # Initial InteractiveWorkflow Cap, Rubin USDF
-    cores_per_node: 64           # FY24 Interactive Planner B22
-  gpu:
-    h200_nodes: 2                # Initial GPU Capture, Rubin USDF (includes H200 from 2025)
-    h200_cores: 128              # GPU H200 cores
-    h200_ram_gb: 512             # GPU H200 RAM
-    h200_eff_cores: 128          # GPU H200 effective cores
-  qserv:
-    nodes: 92                    # from conversation with Igor
-  # Cassandra / NVMe / JBOD (Rubin Hardware Summary for March 2025 JTM — Yemi)
+    nodes: 11
+    cores_per_node: 64
   cassandra:
     nodes: 12
-    notes: "PO 227883, delivered 2023-07-27"
-  nvme_servers:
-    nodes: 4
-    notes: "PO 220192, delivered 2022-09-22 (Weka / flash tier servers)"
-  jbods:
-    total_enclosures: 62         # sum across PO lines in JTM sheet
-    deployed_enclosures: 37
-    notes: "Enclosure counts by PO — see Hardware Refresh tab cohorts"
   storage:
-    total_installed_pb: 30       # Initial Storage Capture, Rubin USDF = 30,000 TB
+    total_installed_pb: 30
 
-# ---------------------------------------------------------------------------
-# Node Costs (2025-2026 actuals / estimates)
-# Batch core/RAM specs are authoritative in current_fleet.batch (no duplication).
-# ---------------------------------------------------------------------------
+# Hosting and overhead (not re-quoted for 2026)
 costs:
-  nodes:
-    milano_usd: 11800            # FY24 CPU Planner, $11.8K per node
-    torino_usd: 16000            # estimated for future purchases (Adam: quotes now $50-75K)
-    k8s_usd: 8000
-    k8s_cores: 48
-    cassandra_usd: 15000         # placeholder until priced
-    nvme_server_usd: 45000       # placeholder until priced
-    jbod_usd: 8000               # placeholder per enclosure refresh
-    qserv_usd: 20000
-    gpu_h200_usd: 250000
-    eff_cores_xeon: 27           # for K8s reference (from DMTN-135 Table 29)
-  storage:
-    flash_per_tb: 320            # NVMe / Weka
-    normal_per_tb: 56            # SATA HDD / Ceph POSIX
-    latent_per_tb: 36            # object store / slow disk
-    tape_per_tb: 12.5            # LTO tape
   hosting:
-    per_node_per_year: 566       # floor space + power + cooling + maintenance
-    rack_install_cost: 24000
-    nodes_per_rack: 36
-    overhead_pct: 0.14           # 14% of hardware cost as overhead
-    overhead_fixed_m: 0.15       # $150K fixed annual overhead (in $M)
+    per_node_per_year: 566       # floor space, power, cooling, maintenance
+    overhead_pct: 0.14           # of hardware cost
+    overhead_fixed_m: 0.15       # $M per year
 
 # ---------------------------------------------------------------------------
-# DR1 storage basis — SOURCE OF TRUTH for DR-scale storage.
-# DRP Resource Usage Estimates (Confluence, DM space, page 1062404112),
-# published as RTN-109. DR1 section 1.2.2 "Storage by dataset type, using
-# compression": mean sizes from DM-53697, lsst_cells_v1 skymap, inputs =
-# Y1 observations from baseline_v5.0.0_10yrs.db (baseline v5.0 opsim).
-# Page states top 20 dstypes are ~96% of the 47 PB total.
-# NOTE: the page's cumulative-size column reaches 47.09 PB at the 18th entry
-# while its cumulative-fraction column reads 0.954 there — the two are
-# mutually inconsistent by ~5%. We use the page's stated 47 PB headline.
+# DR1 storage basis. Source: DRP Resource Usage Estimates, section 1.2.2,
+# storage by dataset type with compression (DM-53697 sizes, lsst_cells_v1,
+# first year of baseline_v5.0.0). The listed types sum to the page's 47 PB.
 # ---------------------------------------------------------------------------
 dr1_storage_basis:
-  campaign_total_pb: 47          # page, stated total (compressed)
-  retained_release_pb: 1.6       # visit_image 1.083 PB + standardized catalogs
-  live_intermediate_fraction: 0.35   # UNMEASURED — the "high watermark" question
-  release_retention_drs: 3       # releases kept on floor
-  raw_plus_calib_tb_per_year: 1117   # science + calibration + engineering frames
+  retained_release_pb: 1.6       # visit_image plus standardized catalogues
+  live_intermediate_fraction: 0.35   # UNMEASURED: intermediates resident at the campaign peak
+  release_retention_drs: 3       # releases kept on the floor
+  raw_plus_calib_tb_per_year: 1117   # science, calibration and engineering frames
   prompt_tier1_tb_per_year: 1680     # 5.6 TB/night x 300 nights (RFC-1134)
-  prompt_tier2_tb: 180               # 6.0 TB/night x 30-day rolling
-  other_onfloor_fraction: 0.20       # user areas, APDB, sims and misc headroom.
-                                     # These are NOT broken out as separate lines:
-                                     # per-year user arrays would be raw inputs on a
-                                     # calculated tab, which the architecture forbids. overhead
-  # Top-18 dataset types, compressed (PB) — verbatim from the page's DR1 table
+  prompt_tier2_tb: 180               # 6.0 TB/night x 30-day window
+  other_onfloor_fraction: 0.20       # user areas, APDB, simulations, headroom
+  # [dataset type, PB compressed, files]
   dataset_types_pb:
     - ["direct_warp", 7.437, 107391908]
     - ["direct_warp_noise0", 7.420, 107391908]
@@ -393,19 +183,15 @@ dr1_storage_basis:
     - ["object_unstandardized", 0.204, 1285731]
 
 # ---------------------------------------------------------------------------
-# 2026 unit costs and FY2026 actual purchase requests
-# Source: 2026_HW_Initial_Capacity_Capture_with_costs (Aug 2026 revision),
-# Batch CPU / k8s / Storage tabs. Used by the condensed pricing workbook.
+# 2026 unit costs and FY2026 requests
+# Source: 2026 Hardware Initial Capacity Capture (August 2026 revision).
 # ---------------------------------------------------------------------------
 costs_2026_capture:
-  torino_768_usd: 89355          # Torino node, 768 GB RAM (current quote)
-  torino_384_usd: 58765          # Torino node, 384 GB RAM (reference)
-  k8s_node_usd: 30866            # K8s node (EPYC 7543P class; also Qserv-class proxy)
-  ceph_jbod_usd: 203320          # "Ceph 2026 Standard" JBOD
-  ceph_jbod_usable_tb: 865       # usable TB per JBOD
-  ceph_usable_per_tb: 235.052    # = 203320 / 865
-  tape_per_tb: 8.625             # archive/backup estimate per TB
-  fy2026_rubin_actuals:          # Rubin USDF row, deadline 2026-10-01
+  torino_768_usd: 89355          # Torino node, 768 GB
+  k8s_node_usd: 30866            # EPYC 7543P class; also used for Qserv nodes
+  ceph_usable_per_tb: 235.052    # $203,320 per enclosure / 865 usable TB
+  tape_per_tb: 8.625
+  fy2026_rubin_actuals:          # Rubin USDF requests for FY2026
     batch_nodes: 0
     k8s_nodes: 24
     k8s_cost: 740784
@@ -414,61 +200,16 @@ costs_2026_capture:
     archive_tb: 5000
     archive_cost: 43125
 
-# ---------------------------------------------------------------------------
-# Price Decrease Factors (annual, compounding)
-# ---------------------------------------------------------------------------
-price_factors:
-  cpu_annual_decrease: 0.0               # flat — no annual decrease (was 10%)
-  storage_annual_decrease: 0.0           # flat — no annual decrease (was 5%)
-  qserv_annual_decrease: 0.0             # flat — no annual decrease (was 7.5%)
-
-# ---------------------------------------------------------------------------
-# Lifecycle / Depreciation
-# ---------------------------------------------------------------------------
 lifecycle:
-  compute_lifetime_years: 5      # UPDATED Aug 2026: hardware kept 5 years (was 3)
+  compute_lifetime_years: 5
   storage_lifetime_years: 5
 
-# ---------------------------------------------------------------------------
-# Hardware refresh cohorts (Rubin Hardware Summary for March 2025 JTM)
-# Used by "Hardware Refresh" tab: units to replace when FY meets
-#   FY >= delivery_year + lifetime_years  AND  MOD(FY - delivery_year, lifetime_years) = 0
-# Categories: compute → 3 yr default; jbod / nvme → 5 yr (storage_lifetime_years)
-# ---------------------------------------------------------------------------
-hardware_refresh:
-  # NOTE: per-cohort lifetime_years below still say 3 from the older policy;
-  # left as-is pending explicit re-baselining of the Hardware Refresh tab.
-  cohorts:
-    - { category: k8s, label: "k8s PO215594", quantity: 16, delivery_year: 2022, lifetime_years: 3 }
-    - { category: jbod, label: "JBOD PO216503 del 2022-04-13", quantity: 4, delivery_year: 2022, lifetime_years: 5 }
-    - { category: jbod, label: "JBOD PO220246", quantity: 11, delivery_year: 2022, lifetime_years: 5 }
-    - { category: jbod, label: "JBOD PO222151 / dup PO216503", quantity: 4, delivery_year: 2022, lifetime_years: 5 }
-    - { category: nvme_server, label: "NVMe PO220192", quantity: 4, delivery_year: 2022, lifetime_years: 5 }
-    - { category: milan_batch, label: "Milan PO222151", quantity: 40, delivery_year: 2023, lifetime_years: 3 }
-    - { category: qserv, label: "Qserv PO222151", quantity: 15, delivery_year: 2023, lifetime_years: 3 }
-    - { category: k8s, label: "k8s PO222151", quantity: 32, delivery_year: 2023, lifetime_years: 3 }
-    - { category: milan_batch, label: "Milan PO227883", quantity: 32, delivery_year: 2023, lifetime_years: 3 }
-    - { category: qserv, label: "Qserv PO227883", quantity: 32, delivery_year: 2023, lifetime_years: 3 }
-    - { category: cassandra, label: "Cassandra PO227883", quantity: 12, delivery_year: 2023, lifetime_years: 3 }
-    - { category: jbod, label: "JBOD PO227883", quantity: 22, delivery_year: 2023, lifetime_years: 5 }
-    - { category: milan_batch, label: "Milan PO237013", quantity: 50, delivery_year: 2024, lifetime_years: 3 }
-    - { category: qserv, label: "Qserv PO237013", quantity: 55, delivery_year: 2024, lifetime_years: 3 }
-    - { category: k8s, label: "k8s PO237013", quantity: 30, delivery_year: 2024, lifetime_years: 3 }
-    - { category: jbod, label: "JBOD PO237013", quantity: 25, delivery_year: 2024, lifetime_years: 5 }
-
-# ---------------------------------------------------------------------------
-# Storage Retention Windows (years)
-# ---------------------------------------------------------------------------
 storage_retention:
-  qserv_window_years: 3           # Qserv DB kept for 3 years (sliding)
-  output_images_window_years: 2   # Output images kept 2 years
-  coadd_window_years: 3           # Coadd images kept 3 years
-  parquet_window_years: 3         # Parquet catalogs kept 3 years
+  qserv_window_years: 3           # releases held in Qserv
 
-# ---------------------------------------------------------------------------
-# Qserv Data-per-Node Ramp (TB per node over LOY1-10)
-# Drives get denser: 43.2 -> 86.4 -> 172.8
-# ---------------------------------------------------------------------------
+# Usable Qserv data per node, by operations year. Includes ZFS compression
+# (32 TB raw x 2 x 0.675); doubles when the empty NVMe slots are filled and
+# again with denser drives.
 qserv_data_per_node:
   - 43.2    # LOY1
   - 43.2    # LOY2
@@ -482,79 +223,20 @@ qserv_data_per_node:
   - 172.8   # LOY10
 
 # ---------------------------------------------------------------------------
-# Object / Source Row Size Growth (bytes, per LOY -- from existing spreadsheet)
-# Row sizes grow ~3% per year as schema evolves
-# ---------------------------------------------------------------------------
-row_sizes:
-  object_per_year: [1896, 1953, 2012, 2073, 2136, 2201, 2268, 2337, 2408, 2481]
-  object_extra_per_year: [21005, 21636, 22286, 22955, 23644, 24354, 25085, 25838, 26614, 27413]
-  source_per_year: [467, 482, 497, 512, 528, 544, 561, 578, 596, 614]
-  forced_source_per_year: [41, 41, 41, 41, 41, 41, 41, 41, 41, 41]
-
-# ---------------------------------------------------------------------------
-# DR Schedule (LOY -> DR mapping for readiness summary)
-# Per PSTN-019: 11 annual data releases over 10-year survey.
-# DR1 at LOY2 (~12-14 months after survey start, per RTN-011).
-# DR10-DR11 fall beyond this model's 10-LOY window.
-# ---------------------------------------------------------------------------
-dr_schedule:
-  DR1:
-    loy: 2          # LOY2 = FY2027
-    description: "First full data release (year 1 observations)"
-  DR2:
-    loy: 3          # LOY3 = FY2028
-    description: "Second data release (years 1-2)"
-  DR3:
-    loy: 4          # LOY4 = FY2029
-    description: "Third data release (years 1-3)"
-  DR4:
-    loy: 5          # LOY5 = FY2030
-    description: "Fourth data release (years 1-4)"
-  DR5:
-    loy: 6          # LOY6 = FY2031
-    description: "Fifth data release (years 1-5)"
-  DR6:
-    loy: 7          # LOY7 = FY2032
-    description: "Sixth data release (years 1-6)"
-  DR7:
-    loy: 8          # LOY8 = FY2033
-    description: "Seventh data release (years 1-7)"
-  DR8:
-    loy: 9          # LOY9 = FY2034
-    description: "Eighth data release (years 1-8)"
-  DR9:
-    loy: 10         # LOY10 = FY2035
-    description: "Ninth data release (years 1-9)"
-
-# ---------------------------------------------------------------------------
-# International Compute Sharing (DRP only — storage stays at USDF)
-# France (CC-IN2P3) and UK (UKDF) contribute DRP compute.
-# DMTN-135 uses 50%/25%; earlier model used 40%/25%.
-# UPDATED Jul 2026: UK share recalibrated to 40% per George Beckett
-# (#dm-camelot, 2026-06-29): UK sized at 40M core-hours/yr, "in line with
-# 40% of the cost of processing DR1" per DMTN-135-era estimates.
-# NEEDS CONFIRMATION with UKDF/FrDF spreadsheets when provided.
-# USDF handles remaining fraction plus ALL AP, DAC, Qserv, K8s.
+# International DRP split (provisional). Storage is archived at the USDF.
 # ---------------------------------------------------------------------------
 international_compute:
-  france_drp_share: 0.40       # CC-IN2P3 handles 40% of DRP compute (DMTN-135-era; confirm w/ FrDF)
-  # UPDATED Aug 2026 (UKDF clarification): UK front-loaded purchases to cover
-  # ~40% of FIRST-YEAR requirements, tapering later years so the 10-year
-  # work-weighted aggregate is ~25%. Scalar below = long-run aggregate;
-  # per-LOY profile (provisional, sums to ~25% work-weighted) used by the
-  # condensed workbook's Facility Split tab.
-  uk_drp_share: 0.25           # 10-yr aggregate target
-  uk_drp_share_by_loy: [0.40, 0.40, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24]
-  # Provisioned capacity (core-hours/yr) for capacity-vs-need checks in the
-  # communication workbook. USDF derived from batch fleet; France TBD.
-  uk_capacity_ch_per_year: 40000000    # G. Beckett: 40M core-hours/yr shared infra
-  france_capacity_ch_per_year: null    # TBD — awaiting FrDF/CC-IN2P3 numbers
+  france_drp_share: 0.40         # CC-IN2P3
+  uk_drp_share: 0.25             # UKDF, ten-year work-weighted aggregate
+  uk_capacity_ch_per_year: 40000000    # UKDF provisioned core-hours per year
 
-# ---------------------------------------------------------------------------
-# Milestones by LOY (for purchase planning / readiness)
-# 11 annual DRs per PSTN-019; DR1 at LOY2, DR9 at LOY10.
-# DR10-DR11 extend beyond the 10-LOY model window.
-# ---------------------------------------------------------------------------
+# Shares by operations year. Year 1 (DP2) ran entirely at the USDF.
+facility_share_profile:
+  france: [0.00, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40]
+  uk:     [0.00, 0.40, 0.40, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24]
+
+# Release produced by each operations year's campaign if releases are annual.
+# Used for workbook labels and LaTeX column selectors only.
 milestones_by_loy:
   1: "DP2"
   2: "DR1"
@@ -567,108 +249,59 @@ milestones_by_loy:
   9: "DR8"
   10: "DR9"
 
-# ---------------------------------------------------------------------------
-# Data Preview 2 (currently running — 10% of DR1 processing)
-# ---------------------------------------------------------------------------
 dp2:
-  drp_fraction: 0.10           # planning assumption: DP2 ~10% of DR1 workload
-                               # (measured: ~17% compute, 2.79M/16.42M ch)
-  visits: 30000                # DP2 input: ~30k visits (RTN-109); one survey-year = 210k
+  visits: 30000                # DP2 visit list
 
-# ---------------------------------------------------------------------------
-# K8s Infrastructure Growth
-# ---------------------------------------------------------------------------
 k8s:
-  growth_rate_per_year: 0.05   # 5% annual growth for K8s services
+  growth_rate_per_year: 0.05
 
-# ---------------------------------------------------------------------------
-# EFD (Engineering and Facility Database)
-# EFD telemetry is stored on K8s node-local storage, not on the shared
-# Ceph/Weka pool. It is bundled with K8s node cost, not tracked as
-# separate storage purchases. Included here for documentation.
-# ---------------------------------------------------------------------------
-efd:
-  storage_tb_per_year: 1.0     # approximate telemetry growth
-
-# ---------------------------------------------------------------------------
-# Current Year Status (for purchase cycle planning)
-# ---------------------------------------------------------------------------
-current_year:
-  months_elapsed: 3            # as of March 2026
-  months_remaining: 9          # rest of FY2026
-
-# ---------------------------------------------------------------------------
-# Early data-preview actuals (reference only; not used in projections)
-# Sources: data-curation `du` measurements and the DP2 paper draft, Jul 2026.
-# ---------------------------------------------------------------------------
+# Early Data Preview 2 measurements. Reference only.
 edp2:
-  distributed_tb: 59.15            # EDP2 distributed subset, all dataset types
-  deep_coadd_tb: 28                # largest single component; 925,460 files
-  scarlet_models_tb: 11            # product not yet in the per-visit constants
-  hips_tb: 18                      # single-band HiPS maps
-  hips_files_millions: 36          # small-file heavy; metadata load, not capacity
+  distributed_tb: 59.15
+  deep_coadd_tb: 28
+  scarlet_models_tb: 11
+  hips_tb: 18
+  hips_files_millions: 36
 
-# ---------------------------------------------------------------------------
-# Purchase history and forecast conventions
-# Cohort refresh: hardware bought in FY_x is replaced in FY_x + lifetime.
-# Counts are from the Mar 2025 JTM purchase-order summary; the final-year
-# Torino count is assumed rather than sourced.
-# ---------------------------------------------------------------------------
+# USDF purchases by fiscal year (March 2025 purchase-order summary). The
+# final batch figure is assumed. Each cohort is replaced after its lifetime.
 purchase_history:
   first_fiscal_year: 2021
   batch_nodes:  [0,  0, 72, 50, 35]
   qserv_nodes:  [0,  0, 47, 55,  0]
   k8s_nodes:    [0, 16, 32, 30,  0]
 
-# ---------------------------------------------------------------------------
-# Forecast conventions
-# ---------------------------------------------------------------------------
 forecast:
-  annual_price_change: 0.0         # 0 holds prices flat; negative models price falls
+  annual_price_change: 0.0         # negative for price falls
 
-# ---------------------------------------------------------------------------
-# Per-year facility share profile used by the Facility Split tab.
-# First entry is the data-preview year, processed entirely locally.
-# Replace with each partner's own plan when supplied.
-# ---------------------------------------------------------------------------
-facility_share_profile:
-  france: [0.00, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40]
-  uk:     [0.00, 0.40, 0.40, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24]
-
-# ---------------------------------------------------------------------------
-# Worked example in the "Your DF" column of the DF Template tab.
-# Placeholder values a visiting facility overwrites with its own.
-# ---------------------------------------------------------------------------
+# Example values in the "Your DF" column of the DF Template tab.
 df_template_example:
   share: 0.10
   cores_per_node: 128
   window_days: 200
   provisioned_ch_per_year: 10000000
   default_loop_year: 2
-  peer_cores_per_node: 120         # cores/node assumed for the partner columns
+  peer_cores_per_node: 120         # cores/node for the partner columns
 
-# ---------------------------------------------------------------------------
 # Qserv cluster description shown on the Qserv tab.
-# Pure documentation — replace wholesale with your own cluster, or delete.
-# ---------------------------------------------------------------------------
 qserv_documentation:
   as_of: September 2026
   entries:
-    - [Deployments, "35-node Kubernetes production (serves DP2) + 35-node Kubernetes integration + 6-node Docker integration. Production and integration are the same size and hardware; their replication settings are not known to match"]
-    - [CPU per node, "1 x AMD EPYC 7543P, 32 cores / 64 hardware threads (SMT enabled)"]
+    - [Deployments, "35-node Kubernetes production (serves DP2), 35-node Kubernetes integration, 6-node Docker integration"]
+    - [CPU per node, "1 x AMD EPYC 7543P, 32 cores / 64 hardware threads"]
     - [RAM per node, "256 GB"]
-    - [Storage per node, "Node-local NVMe, shared-nothing, no network storage in the query path: 12 of 24 slots populated = 32 TB raw; ZFS compression gives ~2x, so ~64 TB effective; filling the remaining slots would double raw capacity"]
+    - [Storage per node, "Node-local NVMe, shared-nothing: 12 of 24 slots populated, 32 TB raw, about 64 TB usable with ZFS compression"]
     - [Internal network, "100 GbE"]
-    - [Nodes procured, "102 across three procurement rounds, of which the deployments above are in service"]
-    - [Replication, "Three-fold on production. The measured catalogue figures in this model come from a deployment observed running two-fold, so on-disk totals here are provisioning figures at three-fold, not measurements"]
-    - [Relation to K8s fleet, "Most USDF Kubernetes nodes share this hardware configuration"]
+    - [Nodes procured, "102 across three procurement rounds"]
+    - [Replication, "Three-fold on production. The measured DP2 catalogue ran two-fold, so on-disk figures here are provisioning figures"]
+    - [Relation to K8s fleet, "Most USDF Kubernetes nodes use the same hardware"]
 
 # =============================================================================
 # CONSTRUCTION-ERA REFERENCE (DMTN-135 as last published, April 2023)
 # =============================================================================
-# Published values, copied from the DMTN-135 tables named below, LOY1-LOY10.
-# Their LOYn holds n survey years of data, like this model's DRn. Used only by
-# the comparison table in the LaTeX export; they drive nothing in the workbook.
+# Values from the DMTN-135 tables named below, LOY1-LOY10. LOYn holds n survey
+# years, as does operations year n+1 here. Used only by the LaTeX comparison
+# table.
 construction_era:
   input_tb: [1911, 3822, 5733, 7644, 9556, 11467, 13378, 15289, 17200, 19111]        # tab:computeSizingOps, LSSTCam visit input size
   drp_core_hours: [45000000, 82000000, 120000000, 160000000, 200000000, 250000000, 290000000, 330000000, 370000000, 410000000]  # tab:computeSizingOps, DRP compute (2015 nominal Xeon core)
@@ -680,12 +313,11 @@ construction_era:
   qserv_nodes: [95, 216, 309, 348, 364, 451, 436, 408, 367, 418]                    # tab:computeSizingOps, Qserv nodes
 
 # =============================================================================
-# LaTeX EXPORT  (uv run generate_model.py --emit-tex DIR; needs LibreOffice)
+# LaTeX EXPORT  (uv run generate_model.py --emit-tex DIR)
 # =============================================================================
-# Tables are written in the longtable form the DMTN-135 tech note already uses.
-# The numbers file defines one \newcommand per entry so figures quoted in prose
-# come from the same calculation as the tables. Column selectors ("at:") take a
-# milestone name (DR1), an operations year (LOY3), "total", or nothing for a
+# Longtables for DMTN-135, plus one \newcommand per entry in `numbers` for
+# figures quoted in the text. Column selectors ("at:") take a milestones_by_loy
+# name (DR1), an operations year (LOY3), "total", or nothing for a
 # reference-tab value.
 # =============================================================================
 tex_tables:
@@ -915,13 +547,8 @@ tex_tables:
 # =============================================================================
 # WORKBOOK DEFINITION
 # =============================================================================
-# Everything the reader sees — tab titles, section banners, row labels, units,
-# notes — is declared here. generate_model.py supplies only formulas and
-# layout mechanics.
-#
-# Row numbers are NOT written here. The script derives them from the order
-# below: a section banner, then its rows, then one blank line. Insert or
-# remove a row and every formula referencing it follows automatically.
+# Tab titles, section banners, row labels, units and notes. generate_model.py
+# supplies the formulas and layout. Row numbers follow from the order below.
 #
 # Each row takes its value from exactly one of:
 #   param:    dotted path into the parameter blocks above (no duplication)
@@ -942,7 +569,7 @@ workbook:
     sections:
       - title: OBSERVING
         rows:
-          - {key: nights, label: Observing nights per year, param: observing.nights_per_year, unit: nights, format: int, note: "330 scheduled less planned/unplanned outages"}
+          - {key: nights, label: Observing nights per year, param: observing.nights_per_year, unit: nights, format: int, note: "after planned and unplanned outages"}
           - {key: visits, label: Visits per night, param: observing.visits_per_night, unit: visits, format: int, note: "2.1M visits / 10 yr / 300 nights"}
           - {key: img_tb, label: Image size (logical), param: imaging.lsstcam_image_size_tb, unit: TB, format: tb8, note: "8.19 GB per exposure"}
           - {key: raw_comp, label: Raw compression ratio, param: imaging.raw_compression, unit: ratio, format: ratio3, note: "3.8 GB on wire / 8.19 GB logical"}
@@ -950,26 +577,26 @@ workbook:
       - title: DRP COMPUTE
         rows:
           - {key: dr1_nd, label: DR1 compute estimate, param: drp.dr1_node_days, unit: node-days, format: int, yellow: true, note: "task-level CPU on Milano at 120 cores per node, for the visit count below. The per-TB rate is derived from this"}
-          - {key: dr1_visits, label: Visits in that estimate, param: drp.dr1_estimate_visits, unit: visits, format: int, note: "the estimate's own first-year visit list; deliberately not nights x visits per night"}
-          - {key: yr_scale, label: One survey year vs that visit list, formula: true, unit: x, format: dec3, note: "nights x visits per night / the estimate's visits. Scales the per-estimate compute and storage to this model's survey year; set the visit count to nights x visits to neutralise it"}
+          - {key: dr1_visits, label: Visits in that estimate, param: drp.dr1_estimate_visits, unit: visits, format: int, note: "the estimate's own first-year visit list"}
+          - {key: yr_scale, label: One survey year vs that visit list, formula: true, unit: x, format: dec3, note: "nights x visits per night / the estimate's visits; scales the estimate to one survey year"}
           - {key: dr1_ch, label: DR1 compute estimate in core-hours, formula: true, unit: core-hrs, format: int}
-          - {key: ch_per_tb, label: DRP core-hours per input TB, formula: true, unit: ch/TB, format: int, note: "derived: core-hours / (visits x image size x compression), all from the same estimate"}
-          - {key: dp2_nd, label: "DP2 compute (actual, on Milano)", param: drp.dp2_node_days, unit: node-days, format: int, note: "reference; equals 2.79M core-hours at 120 cores/node"}
+          - {key: ch_per_tb, label: DRP core-hours per input TB, formula: true, unit: ch/TB, format: int, note: "core-hours / (visits x image size x compression), all from the estimate"}
+          - {key: dp2_nd, label: "DP2 compute (actual, on Milano)", param: drp.dp2_node_days, unit: node-days, format: int, note: "2.79M core-hours at 120 cores/node"}
           - {key: cores_node, label: Cores per batch node, param: drp.cores_per_node, unit: cores, format: int, note: "Milano and Torino both 120"}
           - {key: window, label: DRP processing window, param: drp.processing_window_days, unit: days, format: int, note: "assumed campaign length"}
-          - {key: idle, label: Idle / inter-stage multiplier, param: drp.idle_and_inter_stage_multiplier, unit: x, format: dec2, yellow: true, note: "placeholder in suggested 1.3-1.5 range"}
+          - {key: idle, label: Idle / inter-stage multiplier, param: drp.idle_and_inter_stage_multiplier, unit: x, format: dec2, yellow: true, note: "assumed; task-level wall/CPU alone is about 1.14"}
           - {key: rsp, label: USDF RSP extra load fraction, param: developer_pilot.usdf_rsp_extra_fraction_of_drp_concurrent, unit: fraction, format: pct2, note: "USDF only; partner facilities do not carry this"}
-          - {key: pilot_nd, label: Developer / pilot batch load, param: developer_pilot.additional_node_days_per_year, unit: node-days/yr, format: int, note: "observed ~165 node-days over 3 years"}
-          - {key: safety, label: Safety margin, param: drp.safety_margin, unit: x, format: dec1, note: "applied as a separate line, not inside peak-core demand"}
+          - {key: pilot_nd, label: Developer / pilot batch load, param: developer_pilot.additional_node_days_per_year, unit: node-days/yr, format: int, note: "about 165 node-days over 3 years"}
+          - {key: safety, label: Safety margin, param: drp.safety_margin, unit: x, format: dec1, note: "shown separately, not in peak demand"}
       - title: DRP STORAGE  (DR1 basis — see dataset-type breakdown at foot of tab)
         rows:
-          - {key: dp2_out, label: DP2 total DRP output (estimate), param: drp.dp2_storage_total_pb, unit: PB, format: dec2, note: "estimated for the ~30k-visit DP2 list, compressed; the campaign fitted within the installed storage"}
+          - {key: dp2_out, label: DP2 total DRP output (estimate), param: drp.dp2_storage_total_pb, unit: PB, format: dec2, note: "compressed, for the ~30k-visit DP2 list"}
           - {key: dp2_rel, label: DP2 release products (estimate), param: drp.dp2_storage_release_pb, unit: PB, format: dec2}
           - {key: bytes_written, label: DR-era campaign output per survey-yr (BYTES WRITTEN), formula: true, unit: PB, format: dec1, note: "the dataset-type table total below, scaled from the estimate's visit list to one survey year"}
           - {key: retained_est, label: "  release products in the estimate", param: dr1_storage_basis.retained_release_pb, unit: PB, format: dec1, note: "visit_image compressed + standardized catalogs, for the estimate's visit list"}
           - {key: retained, label: "  of which release products (RETAINED)", formula: true, unit: PB, format: dec1, note: "scaled to one survey year"}
           - {key: intermediates, label: "  of which intermediates (TRANSIENT)", formula: true, unit: PB, format: dec1, note: "warps, templates, predetection images, footprints"}
-          - {key: livef, label: Live-intermediate fraction (HIGH WATERMARK), param: dr1_storage_basis.live_intermediate_fraction, unit: fraction, format: pct, yellow: true, note: "UNMEASURED. Fraction of intermediates resident at once; dominates the disk budget"}
+          - {key: livef, label: Live-intermediate fraction (HIGH WATERMARK), param: dr1_storage_basis.live_intermediate_fraction, unit: fraction, format: pct, yellow: true, note: "UNMEASURED. Fraction of intermediates on disk at the campaign peak; dominates the disk need"}
           - {key: retwin, label: Release retention window, param: dr1_storage_basis.release_retention_drs, unit: releases, format: int, yellow: true, note: "how many data releases stay on floor"}
           - {key: rawcal, label: Raw + calibration per survey year, param: dr1_storage_basis.raw_plus_calib_tb_per_year, unit: TB, format: int, note: "science + calibration + engineering frames, compressed"}
           - {key: t1, label: Prompt Processing products, Tier 1 per year, param: dr1_storage_basis.prompt_tier1_tb_per_year, unit: TB, format: int, note: "5.6 TB/night x 300 nights, long-term retention"}
@@ -979,100 +606,100 @@ workbook:
         rows:
           - {key: tape_copies, label: Raw + calibration copies held on USDF tape, param: tape_onfloor.raw_copies_on_tape, unit: copies, format: int, note: "further copies of raw data are held at partner facilities, not costed here"}
           - {key: tape_rel, label: Release products archived to tape, param: tape_onfloor.release_archive_fraction, unit: fraction of releases, format: dec2, note: "1.0 = every data release is preserved permanently"}
-          - {key: tape_backup, label: On-floor data backed up to tape, param: tape_onfloor.onfloor_backup_fraction, unit: fraction of on-floor, format: pct, yellow: true, note: "0 = no NEW backup modelled; a separate backup system already exists, see the row below"}
-          - {key: tape_pre, label: Archive already on the floor (HPSS), param: tape_onfloor.hpss_archive_in_use_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED: only a fraction of this could be independently attested"}
-          - {key: tape_tsm, label: TSM backup already on the floor, param: tape_onfloor.tsm_backup_in_use_tb, unit: TB, format: int, note: "reference only: not projected forward"}
-          - {key: tape_owned, label: Tape capacity assumed available to Rubin, param: tape_onfloor.available_capacity_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED. From a hedged reading of a shared-facility accounting system; the facility is multi-tenant and library slots / drive bandwidth are shared. Set to 0 for the no-headroom case"}
+          - {key: tape_backup, label: On-floor data backed up to tape, param: tape_onfloor.onfloor_backup_fraction, unit: fraction of on-floor, format: pct, yellow: true, note: "backup beyond the existing TSM system (row below)"}
+          - {key: tape_pre, label: Archive already on the floor (HPSS), param: tape_onfloor.hpss_archive_in_use_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED: only part of this has been confirmed"}
+          - {key: tape_tsm, label: TSM backup already on the floor, param: tape_onfloor.tsm_backup_in_use_tb, unit: TB, format: int, note: "reference only"}
+          - {key: tape_owned, label: Tape capacity assumed available to Rubin, param: tape_onfloor.available_capacity_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED: owned media in a shared library. 0 = no headroom"}
       - title: PROMPT PROCESSING, INCLUDING ALERTS (USDF only — partner facilities do not run it)
         rows:
           - {key: ap_cores, label: Prompt Processing cores, param: alert_production.ap_cores, unit: cores, format: int, note: "runs nightly on Kubernetes, not on the batch fleet"}
           - {key: alerts_visit, label: Alerts per visit, param: alert_production.alerts_per_visit, unit: alerts, format: int, note: "about 7M alerts per night at 700 visits"}
-          - {key: k8s_cores_node, label: Cores per K8s node, param: current_fleet.k8s.cores_per_node, unit: cores, format: int, yellow: true, note: "planner figure; the hardware is 32c/64HT — reconciliation pending"}
+          - {key: k8s_cores_node, label: Cores per K8s node, param: current_fleet.k8s.cores_per_node, unit: cores, format: int, yellow: true, note: "planning figure; deployed nodes have 64 threads (DM-54218)"}
       - title: USER / RSP / DAC COMPUTE (USDF only)
         rows:
-          - {key: dac_frac, label: DAC / LSP cores as fraction of DRP, param: compute_fractions.dac_drp_fraction, unit: fraction, format: pct, note: "the standing user-compute allowance, as a fraction of DRP"}
+          - {key: dac_frac, label: DAC / LSP cores as fraction of DRP, param: compute_fractions.dac_drp_fraction, unit: fraction, format: pct, note: "user compute allowance"}
           - {key: staff_frac, label: Staff cores as fraction of DAC, param: compute_fractions.staff_dac_fraction, unit: fraction, format: pct}
       - title: APDB / CASSANDRA
         rows:
           - {key: apdb_ref_tb, label: APDB reference size, param: storage_fractions.apdb_reference_tb, unit: TB, format: dec1, note: "measured at the reference visit count below"}
           - {key: apdb_ref_visits, label: APDB reference visits, param: storage_fractions.apdb_reference_visits, unit: visits, format: int, note: "APDB scales with cumulative visits"}
           - {key: cass_nodes, label: Cassandra nodes deployed, param: current_fleet.cassandra.nodes, unit: nodes, format: int}
-          - {key: apdb_backup, label: APDB off-site backup at end of survey, param: apdb.offsite_backup_10yr_tb, unit: TB, format: int, yellow: true, note: "order-of-magnitude projection; about 0.5 TB today"}
+          - {key: apdb_backup, label: APDB off-site backup at end of survey, param: apdb.offsite_backup_10yr_tb, unit: TB, format: int, yellow: true, note: "order-of-magnitude projection"}
       - title: USDF FLEET (2026)
         rows:
           - {key: batch_nodes, label: Batch nodes, formula: true, unit: nodes, format: int, note: "110 Milano + 35 Torino"}
           - {key: batch_cores, label: Batch cores (raw), formula: true, unit: cores, format: int, note: "raw core count, ignores per-core speed"}
           - {key: milano, label: Milano nodes, param: current_fleet.batch.milano_nodes, unit: nodes, format: int}
           - {key: torino, label: Torino nodes, param: current_fleet.batch.torino_nodes, unit: nodes, format: int}
-          - {key: speedup, label: Torino per-core speedup vs Milano, param: drp.torino_per_core_speedup, unit: x, format: dec1, yellow: true, note: "measured across DP2-era tasks; higher clock and memory bandwidth"}
-          - {key: milano_eq, label: "Fleet capacity, Milano-equivalent cores", formula: true, unit: cores, format: int, note: "demand is Milano-calibrated, so capacity is expressed the same way"}
+          - {key: speedup, label: Torino per-core speedup vs Milano, param: drp.torino_per_core_speedup, unit: x, format: dec1, yellow: true, note: "per core, across all tasks"}
+          - {key: milano_eq, label: "Fleet capacity, Milano-equivalent cores", formula: true, unit: cores, format: int, note: "Milano + Torino x speedup, x cores per node"}
           - {key: installed_pb, label: Installed storage, param: current_fleet.storage.total_installed_pb, unit: PB, format: int}
           - {key: k8s_nodes, label: K8s nodes deployed, param: current_fleet.k8s.nodes, unit: nodes, format: int}
-          - {key: int_nodes, label: Interactive nodes, param: current_fleet.interactive.nodes, unit: nodes, format: int, note: "shared bare-metal login / analysis nodes"}
+          - {key: int_nodes, label: Interactive nodes, param: current_fleet.interactive.nodes, unit: nodes, format: int, note: "shared login and analysis nodes"}
           - {key: int_cores, label: Cores per interactive node, param: current_fleet.interactive.cores_per_node, unit: cores, format: int}
       - title: FACILITY SPLIT (DRP COMPUTE)
         rows:
           - {key: fr_share, label: France / CC-IN2P3 share, param: international_compute.france_drp_share, unit: "%", format: pct, yellow: true, note: "long-run aggregate"}
-          - {key: uk_share, label: UK / UKDF share (10-yr aggregate), param: international_compute.uk_drp_share, unit: "%", format: pct, yellow: true, note: "front-loaded ~40% of year 1, tapering to this aggregate"}
+          - {key: uk_share, label: UK / UKDF share (10-yr aggregate), param: international_compute.uk_drp_share, unit: "%", format: pct, yellow: true, note: "about 40% in the first years, tapering to this aggregate"}
           - {key: usdf_share, label: "USDF share (residual, aggregate)", formula: true, unit: "%", format: pct}
-          - {key: uk_cap, label: UK provisioned capacity, param: international_compute.uk_capacity_ch_per_year, unit: ch/yr, format: int, note: "shared infrastructure: ~9k cores for six months"}
+          - {key: uk_cap, label: UK provisioned capacity, param: international_compute.uk_capacity_ch_per_year, unit: ch/yr, format: int, note: "shared infrastructure"}
       - title: QSERV (catalog database)
         rows:
-          - {key: qs_nodes, label: Qserv nodes deployed, param: qserv.current_nodes, unit: nodes, format: int, note: "hardware specification is documented on the Qserv tab"}
-          - {key: qs_rep, label: Qserv replication factor, param: qserv.replication_factor, unit: x, format: int, yellow: true, note: "planning value. Every on-disk catalogue figure scales linearly with it; at 2 they fall by a third"}
-          - {key: qs_overlap, label: Overlap uplift on chunk bytes, param: qserv.overlap_uplift, unit: fraction, format: pct, yellow: true, note: "overlap regions are extra tables holding neighbouring rows. Applied to the modelled columns only; the measured column already contains its own. Observed range across catalogues 6% to 24%, driven by how much of a catalogue is director tables"}
+          - {key: qs_nodes, label: Qserv nodes deployed, param: qserv.current_nodes, unit: nodes, format: int, note: "specification on the Qserv tab"}
+          - {key: qs_rep, label: Qserv replication factor, param: qserv.replication_factor, unit: x, format: int, yellow: true, note: "production value; every on-disk catalogue figure scales with it"}
+          - {key: qs_overlap, label: Overlap uplift on chunk bytes, param: qserv.overlap_uplift, unit: fraction, format: pct, yellow: true, note: "measured on DP2; applied to modelled columns only. Depends on the share of director tables"}
           - {key: qs_retwin, label: Qserv retention window, param: storage_retention.qserv_window_years, unit: releases, format: int, note: "sliding window of releases held in the database"}
           - {key: obj_row, label: Object row size, param: catalogs.object_row_bytes, unit: bytes, format: int}
-          - {key: obj_extra, label: Object extra row size, param: catalogs.object_extra_row_bytes, unit: bytes, format: int, note: "uncompressed logical size of the auxiliary per-object tables; the largest single term in the catalogue total"}
+          - {key: obj_extra, label: Object extra row size, param: catalogs.object_extra_row_bytes, unit: bytes, format: int, note: "auxiliary per-object tables; the largest term in the catalogue"}
           - {key: src_row, label: Source row size, param: catalogs.source_row_bytes, unit: bytes, format: int}
-          - {key: fsrc_row, label: Forced-source row size, param: catalogs.forced_source_row_bytes, unit: bytes, format: int, note: "held flat: the forced-source schema is fixed, so it is the one row size that does not widen between releases"}
-          - {key: row_growth, label: Row-size growth per release, param: catalogs.row_size_growth_per_release, unit: fraction, format: pct, yellow: true, note: "schemas widen as measured columns are added. Compounds per RELEASE, so it is sensitive to release cadence rather than to elapsed years. Applied to the object and source row sizes above, not to forced sources"}
-          - {key: qs_compress, label: LDM row size to stored-bytes factor, param: qserv.ldm_to_stored_factor, unit: ratio, format: ratio3, yellow: true, note: "UNANCHORED. Maps the logical row sizes above onto what Qserv stores before filesystem compression. Set to 1.0 as the neutral assumption: filesystem compression is already carried in the per-node capacity, so applying it here as well would count it twice. At DR1, 1.0 gives about 1,450 TB per copy and 0.32 about 460 TB"}
-          - {key: qs_dr1_lo, label: "Independent DR1 catalogue estimate, low", param: qserv.dr1_independent_estimate_low_pb, unit: PB, format: dec1, note: "one copy, before replication. Used as a calibration band on the Qserv tab; drives no downstream figure"}
+          - {key: fsrc_row, label: Forced-source row size, param: catalogs.forced_source_row_bytes, unit: bytes, format: int, note: "held flat; the schema is fixed"}
+          - {key: row_growth, label: Row-size growth per release, param: catalogs.row_size_growth_per_release, unit: fraction, format: pct, yellow: true, note: "compounds per release; applied to object and source rows, not forced sources"}
+          - {key: qs_compress, label: LDM row size to stored-bytes factor, param: qserv.ldm_to_stored_factor, unit: ratio, format: ratio3, yellow: true, note: "UNANCHORED. Logical row bytes to stored bytes before filesystem compression, which is in the per-node capacity"}
+          - {key: qs_dr1_lo, label: "Independent DR1 catalogue estimate, low", param: qserv.dr1_independent_estimate_low_pb, unit: PB, format: dec1, note: "one copy; calibration only"}
           - {key: qs_dr1_hi, label: "Independent DR1 catalogue estimate, high", param: qserv.dr1_independent_estimate_high_pb, unit: PB, format: dec1, note: "one copy, before replication"}
-          - {key: qs_dp2_meas, label: Measured data-preview catalogue (logical), param: qserv.dp2_measured_logical_tb, unit: TB, format: dec2, yellow: true, note: "unique-chunk total, before replication. Anchors the data-preview column on measurement instead of modelling it. The on-disk preview figure is this times the planning replication factor, so it is a provisioning figure, not a measurement"}
-          - {key: qs_dp2_idx, label: Measured data-preview indexes (logical), param: qserv.dp2_measured_index_tb, unit: TB, format: dec2, note: "index portion of the row above; already included in it"}
+          - {key: qs_dp2_meas, label: Measured data-preview catalogue (logical), param: qserv.dp2_measured_logical_tb, unit: TB, format: dec2, yellow: true, note: "one copy (unique chunks). The data-preview column uses this times the replication factor"}
+          - {key: qs_dp2_idx, label: Measured data-preview indexes (logical), param: qserv.dp2_measured_index_tb, unit: TB, format: dec2, note: "included in the row above"}
       - title: DP2 / EDP2 REFERENCE (not used in projections)
         rows:
-          - {key: dp2_visits, label: DP2 visits processed, param: dp2.visits, unit: visits, format: int, note: "one survey-year is ~210,000 visits"}
-          - {key: edp2_total, label: EDP2 distributed subset (total), param: edp2.distributed_tb, unit: TB, format: dec2, note: "EDP2 is an early subset of DP2, not full DP2"}
+          - {key: dp2_visits, label: DP2 visits processed, param: dp2.visits, unit: visits, format: int}
+          - {key: edp2_total, label: EDP2 distributed subset (total), param: edp2.distributed_tb, unit: TB, format: dec2, note: "early subset of DP2"}
           - {key: edp2_coadd, label: EDP2 deep_coadd, param: edp2.deep_coadd_tb, unit: TB, format: int, note: "925,460 files"}
-          - {key: edp2_scarlet, label: EDP2 object_scarlet_models, param: edp2.scarlet_models_tb, unit: TB, format: int, note: "product not yet in the model"}
+          - {key: edp2_scarlet, label: EDP2 object_scarlet_models, param: edp2.scarlet_models_tb, unit: TB, format: int, note: "not in the DR1 breakdown"}
           - {key: hips_tb, label: HiPS single-band maps, param: edp2.hips_tb, unit: TB, format: int, note: "small-file heavy; see file count below"}
-          - {key: hips_files, label: HiPS file count, param: edp2.hips_files_millions, unit: millions, format: int, note: "capacity is small but the object count stresses filesystem metadata"}
+          - {key: hips_files, label: HiPS file count, param: edp2.hips_files_millions, unit: millions, format: int, note: "loads filesystem metadata"}
       - kind: dataset_table
         title: DR1 DATASET-TYPE BREAKDOWN — source of BYTES WRITTEN and the file count
         header: ["Dataset type (DR1, compressed)", PB, files]
-        header_note: "largest dataset types by size; the remainder are carried in the row below"
+        header_note: "largest dataset types by size"
         source: dr1_storage_basis.dataset_types_pb
         other_label: All other dataset types (~395)
-        other_note: "carried as zero: the top-18 already reach the page's stated total"
+        other_note: "zero: the listed types reach the stated total"
         total_key: ds_total
         total_label: DR1 CAMPAIGN TOTAL
         total_note: "PB feeds BYTES WRITTEN above; file count feeds the All at USDF projection"
-        note: "CAVEAT: in the source data the cumulative-size and cumulative-fraction columns are mutually inconsistent by about 5%. The listed types already sum to the stated campaign total, so the remaining types are carried as zero rather than invented. Treat the total as approximate to that tolerance."
+        note: "CAVEAT: the source's cumulative-size and cumulative-fraction columns disagree by about 5%; treat the total as approximate to that."
 
   cost_inputs:
     tab: Cost Inputs
     title: COST INPUTS (reference tab) — costs only
-    intro: "Sizing and data-product numbers are NOT duplicated here — they live on Key Numbers. Blue = raw input · Yellow = key assumption. Only the two pricing tabs read this tab."
+    intro: "Costs only; sizing inputs are on Key Numbers. Blue = raw input · Yellow = key assumption."
     note_col: 7
     sections:
       - title: UNIT COSTS
         rows:
-          - {key: torino, label: Torino batch node (768 GB RAM), param: costs_2026_capture.torino_768_usd, unit: $/node, format: usd, yellow: true, note: "current quote; assumed for all future batch purchases"}
+          - {key: torino, label: Torino batch node (768 GB RAM), param: costs_2026_capture.torino_768_usd, unit: $/node, format: usd, yellow: true, note: "used for all batch purchases"}
           - {key: k8snode, label: K8s / Qserv-class node (EPYC 7543P), param: costs_2026_capture.k8s_node_usd, unit: $/node, format: usd, yellow: true, note: "same hardware class serves both roles"}
-          - {key: ceph, label: Ceph usable disk, param: costs_2026_capture.ceph_usable_per_tb, unit: $/TB, format: dec2, note: "enclosure cost divided by usable TB per enclosure"}
+          - {key: ceph, label: Ceph usable disk, param: costs_2026_capture.ceph_usable_per_tb, unit: $/TB, format: dec2, note: "enclosure cost / usable TB"}
           - {key: tape, label: Tape / archive, param: costs_2026_capture.tape_per_tb, unit: $/TB, format: dec3, note: "archive and backup estimate"}
-          - {key: host, label: Hosting per node per year, param: costs.hosting.per_node_per_year, unit: $/node-yr, format: usd, yellow: true, note: "carried from an earlier agreement and not re-quoted; the least well-founded figure on this tab"}
+          - {key: host, label: Hosting per node per year, param: costs.hosting.per_node_per_year, unit: $/node-yr, format: usd, yellow: true, note: "not re-quoted for 2026"}
           - {key: ovh, label: Overhead on hardware, param: costs.hosting.overhead_pct, unit: "%", format: pct, note: "applied to the hardware subtotal"}
           - {key: ovhf, label: "Overhead, fixed annual", param: costs.hosting.overhead_fixed_m, scale: 1000000, unit: $/yr, format: usd}
-          - {key: fac, label: Annual price change, param: forecast.annual_price_change, unit: "%/yr", format: pct, yellow: true, note: "0% holds prices flat; set negative for price falls"}
+          - {key: fac, label: Annual price change, param: forecast.annual_price_change, unit: "%/yr", format: pct, yellow: true, note: "negative for price falls"}
       - title: LIFECYCLE AND GROWTH
         rows:
-          - {key: life_c, label: Compute hardware lifetime, param: lifecycle.compute_lifetime_years, unit: years, format: int, yellow: true, note: "a cohort bought in FY_x is replaced in FY_x + lifetime"}
-          - {key: life_s, label: Storage hardware lifetime, param: lifecycle.storage_lifetime_years, unit: years, format: int, yellow: true, note: "disk capacity is re-bought after this many years"}
-          - {key: k8s_g, label: K8s annual growth, param: k8s.growth_rate_per_year, unit: fraction, format: pct, note: "services growth, applied to the deployed K8s base on Key Numbers"}
+          - {key: life_c, label: Compute hardware lifetime, param: lifecycle.compute_lifetime_years, unit: years, format: int, yellow: true, note: "a cohort bought in FY x is replaced in FY x + lifetime"}
+          - {key: life_s, label: Storage hardware lifetime, param: lifecycle.storage_lifetime_years, unit: years, format: int, yellow: true}
+          - {key: k8s_g, label: K8s annual growth, param: k8s.growth_rate_per_year, unit: fraction, format: pct, note: "applied to the deployed K8s nodes"}
       - kind: history_grid
         title: HISTORIC PURCHASES BY FISCAL YEAR (drives cohort refresh)
         source: purchase_history
@@ -1082,7 +709,7 @@ workbook:
           - {key: hist_k8s, label: K8s nodes purchased, series: k8s_nodes}
       - title: CURRENT-YEAR ACTUAL REQUESTS
         rows:
-          - {key: act_batch, label: Batch nodes requested, param: costs_2026_capture.fy2026_rubin_actuals.batch_nodes, unit: nodes, format: int, note: "zero — the existing fleet covers FY2026"}
+          - {key: act_batch, label: Batch nodes requested, param: costs_2026_capture.fy2026_rubin_actuals.batch_nodes, unit: nodes, format: int}
           - {key: act_k8s_n, label: K8s nodes requested, param: costs_2026_capture.fy2026_rubin_actuals.k8s_nodes, unit: nodes, format: int}
           - {key: act_k8s_c, label: K8s cost, param: costs_2026_capture.fy2026_rubin_actuals.k8s_cost, unit: $, format: usd}
           - {key: act_disk_tb, label: Disk requested, param: costs_2026_capture.fy2026_rubin_actuals.disk_tb, unit: TB, format: int, note: "usable Ceph"}
@@ -1090,8 +717,7 @@ workbook:
           - {key: act_arc_tb, label: Archive requested, param: costs_2026_capture.fy2026_rubin_actuals.archive_tb, unit: TB, format: int}
           - {key: act_arc_c, label: Archive cost, param: costs_2026_capture.fy2026_rubin_actuals.archive_cost, unit: $, format: usd}
     notes:
-      - "These are the only cost numbers in the workbook. Everything the forecast needs about data volumes, core-hours, fleet size or facility shares is read from the Key Numbers tab."
-      - "Hosting and overhead are carried from an earlier agreement and were not re-quoted; treat them as the least well-founded figures here."
+      - "Hosting and overhead were not re-quoted for 2026; they are the least well-founded costs."
 
   # ── Projection tabs. Row kinds: grid (default, formula from code),
   #    series (per-year raw input from a param array), scalar (single cell),
@@ -1123,7 +749,7 @@ workbook:
           - {key: on_raw, label: "On floor: raw + calibration, cumulative", unit: PB, format: dec1}
           - {key: on_prompt, label: "On floor: Prompt Processing products (Tier 1 cumulative + Tier 2)", unit: PB, format: dec1}
           - {key: subtotal, label: Subtotal of modelled datasets, unit: PB, format: dec1}
-          - {key: other_pb, label: "Other / misc allowance (user areas, APDB, sims)", unit: PB, format: dec1, note: "a percentage of the subtotal above rather than itemised lines, because per-year user and sims arrays would be raw inputs on a calculated tab"}
+          - {key: other_pb, label: "Other / misc allowance (user areas, APDB, sims)", unit: PB, format: dec1, note: "a percentage of the subtotal above"}
           - {key: onfloor_pb, label: ON-FLOOR DISK NEED (drives purchases), unit: PB, format: dec1, style: bold}
           - {key: onfloor_tb, label: "  same in TB", unit: TB, format: int, style: sub}
           - {key: installed, label: Installed storage today, unit: PB, format: int, style: link}
@@ -1155,11 +781,11 @@ workbook:
           - {key: files_written, label: Files written by this campaign, unit: millions, format: int}
           - {key: files_floor, label: Files resident on floor, unit: millions, format: int}
     notes:
-      - "BYTES WRITTEN and ON-FLOOR NEED are different quantities. The first is everything the campaign writes over its processing run. The second is what has to be resident on disk at once, and is what gets purchased: most intermediates are created and deleted during the run, so only the Key Numbers live-intermediate fraction is resident simultaneously, plus retained releases, raw data and prompt products, scaled by the other-on-floor allowance."
-      - "The first operations year is the data preview as completed, comfortably inside the installed capacity."
-      - "Tape is cumulative: raw data and every data release are preserved permanently, so the footprint only grows. Purchases start only once the footprint exceeds the tape capacity assumed available on Key Numbers. That capacity figure is UNVERIFIED: it comes from one hedged reading of a shared-facility accounting system, and the facility is multi-tenant, so owning media does not reserve library slots or drive bandwidth. Set it to 0 to see the conservative case, which roughly triples the tape purchase."
-      - "Prompt Processing, DAC/RSP and interactive capacity are local-only obligations that partner facilities do not share; they run on the Kubernetes and interactive fleets rather than on batch, so they are shown against K8s capacity rather than added to batch purchases."
-      - "User areas, APDB, sims and misc headroom are carried inside the other on-floor allowance on Key Numbers rather than as separate lines. Network/WAN is not modelled pending measured throughput figures. Every cell on this tab is a formula over Key Numbers."
+      - "BYTES WRITTEN is everything a campaign writes. ON-FLOOR NEED is what is resident at once and is what gets bought: live intermediates at the Key Numbers fraction, retained releases, raw data and Prompt Processing products, plus the other on-floor allowance."
+      - "Operations year 1 is DP2 as run. Each later year sizes one campaign over all survey years to date."
+      - "Tape is cumulative. Purchases start once the footprint exceeds the tape capacity assumed available on Key Numbers, which is UNVERIFIED; setting it to 0 roughly triples the tape purchase."
+      - "Prompt Processing, DAC/RSP and interactive capacity stay at the USDF and run on Kubernetes and interactive nodes, so they are compared with the K8s fleet, not added to batch."
+      - "Network and WAN are not modelled."
 
   facility_split:
     tab: Facility Split
@@ -1171,7 +797,7 @@ workbook:
           - {key: sh_local, label: USDF share (residual), unit: "%", format: pct}
           - {key: sh_fr, label: France / CC-IN2P3 share, unit: "%", format: pct, kind: series, param: facility_share_profile.france}
           - {key: sh_uk, label: UK / UKDF share, unit: "%", format: pct, kind: series, param: facility_share_profile.uk}
-          - {key: uk_agg, label: UK work-weighted aggregate (target on Key Numbers), kind: scalar, format: pct, note: "LOY1 shares are zero: DP2 was processed entirely at USDF."}
+          - {key: uk_agg, label: UK work-weighted aggregate (target on Key Numbers), kind: scalar, format: pct, note: "year 1 shares are zero: DP2 ran entirely at the USDF"}
       - title: DRP WORK BY FACILITY — CORE-HOURS
         rows:
           - {key: tot_ch, label: Total DRP core-hours, unit: core-hrs, format: int, style: link}
@@ -1199,7 +825,7 @@ workbook:
           - {key: st_uk, label: Live intermediates held at UK, unit: PB, format: dec1}
           - {key: st_arch, label: Retained releases archived at USDF (unchanged by split), unit: PB, format: dec1, style: link}
     notes:
-      - "Partner facilities hold live intermediates for their share of the processing only; all release products transfer back to USDF for the archive. The per-year profiles are provisional — replace them with each partner's own plan when available."
+      - "Partner facilities hold live intermediates for their share of processing; release products are archived at the USDF. The per-year shares are provisional."
 
   qserv:
     tab: Qserv
@@ -1236,16 +862,12 @@ workbook:
           - {key: nodes_have, label: Qserv nodes deployed today, unit: nodes, format: int, style: link}
           - {key: surplus, label: Surplus / (gap), unit: nodes, format: int}
     notes:
-      - "Database size = catalogue rows x row sizes x compression x replication, summed over the retention window. Node count divides that by the assumed usable TB per node, which ramps as drives densify. Replication is already included, so these are physical nodes."
-      - "STRUCTURE: the catalogue series are data-release scale — the first entry is DR1, one full survey-year — so they sit one column to the right of the data-preview column. No modelled catalogue counts exist for the preview, so that column is anchored on a measured figure instead. Both the compression factor and the replication factor are applied on top of the logical row, so the on-disk row is what a purchase has to cover."
-      - "CAVEAT: the calibration rows compare the modelled catalogue against the one measured point available. They are NOT expected to match exactly — the data preview covers a small sky area, so its object count is far below a data release, while sources scale with visits. They are there to keep the modelled figures next to measurement rather than to validate them. The modelled data-release columns rest on logical row sizes that have never been checked against a measured catalogue; until per-table row counts are available, treat them as an upper bound."
-      - "The replication factor and the row-size calibration are the two levers that move every catalogue figure. Both are marked on Key Numbers."
-      - "STRUCTURE: row sizes widen between releases, so the object and source terms carry the compounding inflation factor shown in the catalogue block above. Forced sources are excluded from it because that schema is fixed. The exponent counts releases since DR1, so a change of release cadence changes how far this compounds inside the ten years, not how fast it compounds per release."
-      - "CAVEAT: the last two calibration rows appear only in the DR1 column. They compare the modelled catalogue against an independently stated DR1 planning range, which drives nothing in this workbook. A multiple materially below 1 means the model is sizing under that expectation; treat a gap as unresolved rather than as either figure being confirmed."
-      - "CAVEAT: filesystem compression is applied once, on the capacity side, inside the data-per-node ramp. The row-size factor above must therefore stay on an uncompressed basis. Applying a compression ratio in both places understates the node count by roughly a factor of three."
+      - "Database size = catalogue rows x row sizes x row-size factor x (1 + overlap) x replication, summed over the retention window. Nodes = that / usable TB per node, which already includes ZFS compression. Counts are physical nodes."
+      - "Catalogue series are per data release, starting at DR1 (one survey year) in operations year 2. Year 1 uses the measured DP2 catalogue."
+      - "Row sizes compound per release (row-size inflation above); forced sources are excluded."
+      - "CAVEAT: the modelled catalogue rests on LDM-141 row sizes not yet checked against a measured catalogue. The calibration rows compare it with DP2 and with an independent DR1 estimate; read the modelled columns as an upper bound."
 
-  # Same rows and formulas as pricing_forecast (derived in the script); only
-  # what is declared here differs, plus three demand links.
+  # Same rows and formulas as pricing_forecast, with three demand links replaced.
   pricing_split:
     tab: Split USDF Pricing
     title: SPLIT USDF PRICING — USDF's own purchases when DRP processing is shared; partner facilities not priced
@@ -1257,11 +879,10 @@ workbook:
       d_cores: USDF peak concurrent cores (USDF share, Milano-equivalent)
       k_need: On-floor disk need at USDF (less live intermediates held at partners)
     notes:
-      - "WHAT THIS TAB PRICES — USDF's own hardware when Data Release Production is shared with France (CC-IN2P3) and the UK (UKDF) at the year-by-year shares on Facility Split. Partner facilities' hardware is NOT priced: no partner price quotes are held, and each partner buys its own."
-      - "WHAT STAYS AT USDF — Prompt Processing, the Data Access Centre, Qserv, Kubernetes services, raw data and the retained data-release products, on disk and on tape. Those lines are identical to All at USDF Pricing. Partner Qserv deployments are partner costs and are not included."
-      - "WHAT CHANGES — batch compute follows USDF's share of peak cores, so the existing fleet covers more years before growth purchases start. On-floor disk excludes the live intermediates held at partner facilities during their share of each campaign."
-      - "STRUCTURE — the other/misc allowance is NOT reduced for the split: the user areas, APDB and simulation output it stands in for are hosted at USDF whoever processes. Only the partners' live intermediates are removed."
-      - "The first column uses the recorded actual requests from Cost Inputs, as on All at USDF Pricing. Batch refresh, disk re-buy and Qserv purchase rules are identical to that tab."
+      - "Prices the USDF's own hardware when DRP is shared at the Facility Split shares. Partner hardware is not priced."
+      - "Prompt Processing, the Data Access Centre, Qserv, Kubernetes, raw data and retained releases stay at the USDF; those lines match All at USDF Pricing."
+      - "Batch compute follows the USDF share of peak cores. On-floor disk excludes live intermediates held at partners; the other/misc allowance is not reduced."
+      - "Purchase rules and the first column are as on All at USDF Pricing."
 
   df_template:
     tab: DF Template
@@ -1282,7 +903,7 @@ workbook:
       - {key: your_pc, label: Your facility — peak concurrent cores, format: int}
       - {key: your_nodes, label: Nodes needed, format: int}
       - {key: your_util, label: Utilization vs provisioned, format: pct}
-    note: "The 'Your DF' column holds example values (10% share, 128-core nodes, 10M core-hrs/yr) — replace with your facility's numbers. Yellow = edit, green = linked to Key Numbers. USDF provisioned capacity uses Milano-equivalent cores. The USDF-only RSP surcharge is deliberately excluded from this tab."
+    note: "Your DF holds example values; replace them. Yellow = edit, green = linked to Key Numbers. USDF capacity is in Milano-equivalent cores. The USDF-only RSP load is excluded."
 
   pricing_forecast:
     tab: All at USDF Pricing
@@ -1331,13 +952,12 @@ workbook:
           - {key: total_m, label: TOTAL ANNUAL SPEND, unit: $M, format: usdm, style: sub, total: true}
           - {key: cumulative, label: Cumulative spend, unit: $M, format: usdm}
     notes:
-      - "HOW THIS TAB WORKS — every row is a formula; the only tabs it reads are Key Numbers (sizing), Cost Inputs (costs), All at USDF (demand and disk need) and Qserv (node counts)."
-      - "Demand rows are linked straight from All at USDF so the two tabs can never disagree."
-      - "Batch need: peak Milano-equivalent cores less the current fleet capacity, divided by the Milano-equivalent cores a new node contributes (cores/node x speedup). Growth takes the year-on-year increase, so a node is bought once and then kept."
-      - "Cohort refresh: a purchase made in FY_x falls due in FY_x + compute lifetime. The first term looks up the historic grid on Cost Inputs; the second re-buys this tab's own earlier purchases. Changing the lifetime moves every replacement automatically."
-      - "Disk: the need comes from All at USDF; purchases cover only the shortfall against what is already installed and previously bought, and capacity is re-bought once the storage lifetime expires."
-      - "Tape: the increment in tape capacity that must be BOUGHT. Tape already on the floor and the capacity assumed available are netted off on All at USDF, so purchases begin only once the cumulative footprint exceeds that capacity."
-      - "Qserv: node counts come from the Qserv tab. Purchases track the running maximum, so the cluster never shrinks, plus cohort refresh on the same rule as batch."
-      - "Hosting scales with nodes in service; overhead is a percentage of the hardware subtotal plus a fixed annual amount."
-      - "The first column uses the recorded actual requests from Cost Inputs rather than the model."
-      - "SENSITIVITY: the live-intermediate fraction on Key Numbers is the single biggest driver of this forecast, and it is unmeasured. Change it there and every disk number moves."
+      - "Reads Key Numbers, Cost Inputs, All at USDF and Qserv; demand rows are links."
+      - "Batch: (peak Milano-equivalent cores - fleet) / (cores per node x speedup). Growth buys the year-on-year increase."
+      - "Cohort refresh: a purchase in FY x is replaced in FY x + lifetime, from the purchase history and from this tab's own purchases."
+      - "Disk: buys the shortfall against installed plus purchased capacity, and re-buys capacity at the end of the storage lifetime."
+      - "Tape: buys the footprint above the capacity assumed available."
+      - "Qserv: buys to the running maximum of nodes needed, plus cohort refresh."
+      - "Hosting scales with nodes in service; overhead is a percentage of hardware plus a fixed annual amount."
+      - "The first column uses the FY2026 requests from Cost Inputs."
+      - "The live-intermediate fraction on Key Numbers is the largest single driver of disk cost, and it is unmeasured."

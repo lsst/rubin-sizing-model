@@ -9,7 +9,7 @@ Build the data-facility sizing and pricing workbook.
 --recalc needs LibreOffice; --emit-tex does not.
 
 Reads every number, label and note from ``sizing_params.yaml`` and writes an
-Excel workbook of live formulas covering the operations yearss.
+Excel workbook of live formulas covering the operations years.
 
 DESIGN
     This script holds formulas and layout mechanics only. It contains no
@@ -949,7 +949,7 @@ def recalculate(path) -> Path:
 
 # ─────────────────── LaTeX emission (optional) ──────────────────
 #
-# Writes tables in the longtable form the DMTN-135 tech note already uses,
+# Writes longtables for the DMTN-135 tech note,
 # plus a file of \newcommand macros so numbers quoted in prose come from the
 # same calculation as the tables. What to emit is declared in the tex_tables
 # block of the YAML; this code only formats.
@@ -1135,7 +1135,7 @@ def emit_tex(P: dict, maps: dict, workbook: Path, outdir: Path,
         written.append(path)
 
     # Comparison tables: published reference values against this model, by
-    # survey years covered (reference LOYn and model DRn both hold n years).
+    # survey years covered (reference LOYn and model operations year n+1).
     words = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five",
              6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten"}
     ratio_macros = []
