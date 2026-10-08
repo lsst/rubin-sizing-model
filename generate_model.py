@@ -9,7 +9,7 @@ Build the data-facility sizing and pricing workbook.
 --recalc needs LibreOffice; --emit-tex does not.
 
 Reads every number, label and note from ``sizing_params.yaml`` and writes an
-Excel workbook of live formulas covering the loop years of operations.
+Excel workbook of live formulas covering the operations yearss.
 
 DESIGN
     This script holds formulas and layout mechanics only. It contains no
@@ -109,7 +109,7 @@ def dotted(params: dict, path: str):
 
 
 def col(i: int) -> str:
-    """Loop year i (0-based) occupies column C onwards on projection tabs."""
+    """Operations year i (0-based) occupies column C onwards on projection tabs."""
     return chr(ord("C") + i)
 
 
@@ -292,7 +292,7 @@ def render_reference(wb, spec, params, widths, rowmap, plan, formulas, ncols,
 # ─────────────────────── projection tabs ────────────────────────
 
 def projection_header(ws, spec, n_loy, fy0, milestones, header_row):
-    """LOY / fiscal-year / milestone header. The first loop year is annotated
+    """LOY / fiscal-year / milestone header. The first operations year is annotated
     as an actual unless the tab opts out with mark_first_actual: false."""
     mark_actual = spec.get("mark_first_actual", True)
     ws.cell(row=header_row, column=1, value="Metric").font = BOLD
@@ -306,7 +306,7 @@ def projection_header(ws, spec, n_loy, fy0, milestones, header_row):
             milestone = f"{milestone} (actual)" if milestone else "(actual)"
         ws.cell(row=header_row + 2, column=c, value=milestone).font = ITALIC
     ws.cell(row=header_row + 1, column=1, value="Fiscal Year").font = BLACK
-    ws.cell(row=header_row + 2, column=1, value="Milestone").font = BLACK
+    ws.cell(row=header_row + 2, column=1, value="Release, if annual").font = BLACK
     for c in range(1, 3 + n_loy):
         ws.cell(row=header_row, column=c).fill = HDR_FILL
 
@@ -326,7 +326,7 @@ def new_projection_sheet(wb, spec, n_loy):
 
 def render_projection(ws, spec, params, plan, n_loy, formulas, firsts,
                       total_col=None):
-    """Write one row per YAML entry across every loop year."""
+    """Write one row per YAML entry across every operations year."""
     ncols = total_col or n_loy + 2
     for kind, row, payload in plan:
         if kind == "section":
@@ -995,11 +995,18 @@ def tex_label(label) -> str:
     return (r"\quad " if len(stripped) < len(text) else "") + tex_escape(stripped)
 
 
-def milestone_labels(P: dict, spec: dict) -> list[str]:
+def column_labels(P: dict, spec: dict) -> list[str]:
+    """LaTeX column headings: operations years, not release names. Columns are
+    sized by survey years to date; which release a year's campaign produces,
+    and when it finishes, is a schedule question the model does not answer."""
     n_loy = P["general"]["num_loy"]
-    labels = [P["milestones_by_loy"].get(i + 1, "") for i in range(n_loy)]
-    if spec.get("mark_first_actual", True):
-        labels[0] = f"{labels[0]} (actual)" if labels[0] else "(actual)"
+    fmt = P["tex_tables"]["defaults"]["column_label"]
+    labels = [fmt.format(n=i + 1) for i in range(n_loy)]
+    # Year 1 is the data preview already run, so it keeps its name.
+    first = P["milestones_by_loy"].get(1, "")
+    actual = ", actual" if spec.get("mark_first_actual", True) else ""
+    if first or actual:
+        labels[0] = f"{labels[0]} ({first}{actual})".replace("(, ", "(")
     return labels
 
 
@@ -1055,7 +1062,7 @@ def emit_tex(P: dict, maps: dict, workbook: Path, outdir: Path,
 
     def column_for(tab_key, at):
         """None -> reference value column; 'total' -> the totals column;
-        otherwise a milestone name (DR1) or loop year (LOY3)."""
+        otherwise a milestone name (DR1) or operations year (LOY3)."""
         if at is None:
             return 2
         if at == "total":
@@ -1091,7 +1098,7 @@ def emit_tex(P: dict, maps: dict, workbook: Path, outdir: Path,
             total = bool(t.get("total"))
             ncols = n_loy + (1 if total else 0)
             colspec = f"|p{{{d['label_width']}}}|l|" + "r|" * ncols
-            names = milestone_labels(P, spec) + ([spec["total_header"]] if total else [])
+            names = column_labels(P, spec) + ([spec["total_header"]] if total else [])
             fys = [f"FY{fy0 + i}" for i in range(n_loy)] + ([""] if total else [])
             head = [d["label_header"], d["unit_header"]] + names
             font = d["projection_font"]

@@ -1,7 +1,7 @@
 # Data Facility Sizing Model
 
 Compute, storage, tape and cost projections for a Rubin data facility across
-the ten loop years of operations.
+the ten operations years.
 
 One script reads one parameter file and writes one Excel workbook of live
 formulas. The script contains no facility data at all — every number, label

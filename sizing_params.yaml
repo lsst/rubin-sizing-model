@@ -232,7 +232,7 @@ storage_fractions:
 # Catalog Row Sizes (from LDM-141)
 # ---------------------------------------------------------------------------
 # NOTE (Sep 2026): objects_per_year / sources_per_year / forced_sources_base_per_year
-# are DATA-RELEASE scale (entry 0 = DR1 = one full survey-year), NOT loop years.
+# are DATA-RELEASE scale (entry 0 = DR1 = one full survey-year), NOT operations years.
 # They were previously read into the first loop-year column, which is the data
 # preview — a one-column shift that overstated that column by ~7x. The Qserv tab
 # now offsets them by one column and anchors the preview column on measured data.
@@ -685,7 +685,7 @@ construction_era:
 # Tables are written in the longtable form the DMTN-135 tech note already uses.
 # The numbers file defines one \newcommand per entry so figures quoted in prose
 # come from the same calculation as the tables. Column selectors ("at:") take a
-# milestone name (DR1), a loop year (LOY3), "total", or nothing for a
+# milestone name (DR1), an operations year (LOY3), "total", or nothing for a
 # reference-tab value.
 # =============================================================================
 tex_tables:
@@ -703,6 +703,7 @@ tex_tables:
     projection_font: '\tiny'
     reference_font: '\small'
     restore_font: '\normalsize'
+    column_label: 'Year {n}'       # operations year; release names are not assumed
   numbers_file: smNumbers.tex
   macro_prefix: sm
   ref_macro: SourceRef            # \smSourceRef = git describe of the generating commit
@@ -747,7 +748,7 @@ tex_tables:
       caption: "Unit costs and hardware lifetimes used by the cost forecast."
       rows: [torino, k8snode, ceph, tape, host, ovh, ovhf, fac, life_c, life_s, k8s_g]
 
-    # ---- projections by loop year -----------------------------------------
+    # ---- projections by operations year--------------------------------------
     - name: smPreops
       tab: cost_inputs
       history: true
@@ -760,19 +761,19 @@ tex_tables:
       tab: pricing_split
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware."
+      caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware."
       rows: [d_cores, b_nodes, b_cost, k_need, k_buy, k_rebuy, k_cost, t_cost, q_k8s_cost,
              q_cost, hw, hosting, overhead, total_m, cumulative]
 
     - name: smCompute
       tab: all_at_usdf
       label_width: '0.19\textwidth'
-      caption: "DRP compute with all processing at the USDF, in core-hours, node-days and peak concurrent cores. The first column is DP2 as run."
+      caption: "DRP compute with all processing at the USDF, in core-hours, node-days and peak concurrent cores, by operations year. The first column is DP2 as run."
       rows: [survey_years, input_tb, core_hours, node_days, peak_cores, ch_safety,
              nodes_needed, fleet_eq, utilization]
     - name: smStorage
       tab: all_at_usdf
-      caption: "Storage with all processing at the USDF: bytes written by each campaign against the on-floor disk that has to be bought."
+      caption: "Storage with all processing at the USDF, by operations year: bytes written by each campaign against the on-floor disk that has to be bought."
       rows: [written_pb, rel_pb, inter_pb, live_inter, on_rel, on_raw, on_prompt,
              subtotal, other_pb, onfloor_pb, installed, files_written, files_floor]
     - name: smTape
@@ -781,23 +782,23 @@ tex_tables:
       rows: [tape_raw, tape_relc, tape_bk, tape_fp, tape_avail, tape_buy_cum, tape_buy]
     - name: smServices
       tab: all_at_usdf
-      caption: "Alert Production, user, staff and APDB resources at the USDF."
+      caption: "Alert Production, user, staff and APDB resources at the USDF, by operations year."
       rows: [ap, ap_nodes, dac, staff, interactive, svc_util, apdb_tb, apdb_bk, cass]
     - name: smQserv
       tab: qserv
-      caption: "Qserv catalogue size and node projection. The first column is the measured data-preview catalogue; data-release columns are modelled from LDM-141 row sizes."
+      caption: "Qserv catalogue size and node projection. The first column is the measured data-preview catalogue; later columns are modelled from LDM-141 row sizes."
       rows: [objects, sources, fsources, row_infl, logical, czar, fast_tb, worker, worker_win, per_copy,
              vs_measured, vs_visits, plan_mid, vs_plan, per_node, nodes_req, nodes_have, surplus]
     - name: smSplit
       tab: facility_split
-      caption: "DRP work split across the USDF, France (CC-IN2P3) and the UK (UKDF), by loop year."
+      caption: "DRP work split across the USDF, France (CC-IN2P3) and the UK (UKDF), by operations year."
       rows: [sh_local, sh_fr, sh_uk, tot_ch, ch_local, ch_fr, ch_uk,
              pc_local, pc_fr, pc_uk, chk_local, chk_uk]
     - name: smCost
       tab: pricing_forecast
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend by fiscal year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests."
+      caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests."
       rows: [b_nodes, b_cost, k_buy, k_rebuy, k_cost, t_add, t_cost, q_k8s, q_k8s_cost,
              q_nodes, q_cost, hw, hosting, overhead, total_m, cumulative]
 
@@ -806,7 +807,7 @@ tex_tables:
       at: [1, 5, 9]
       reference_header: "2023"
       label_width: '0.20\textwidth'
-      caption: "Construction-era demand (DMTN-135 as published in 2023) against the 2026 model, at the same number of survey years n: the construction-era LOYn against the 2026 DRn, all processing at the USDF. Ratio is 2026 over 2023."
+      caption: "Construction-era demand (DMTN-135 as published in 2023) against the 2026 model, at the same number of survey years n: the construction-era LOYn against 2026 operations year n+1, all processing at the USDF. Ratio is 2026 over 2023."
       rows:
         - {label: "Raw input, cumulative", unit: TB, tab: all_at_usdf, key: input_tb, reference: construction_era.input_tb, macro: Input}
         - {label: "DRP compute", unit: M core-hours, tab: all_at_usdf, key: core_hours, reference: construction_era.drp_core_hours, display_scale: 0.000001, format: dec1, macro: Compute}
@@ -1155,7 +1156,7 @@ workbook:
           - {key: files_floor, label: Files resident on floor, unit: millions, format: int}
     notes:
       - "BYTES WRITTEN and ON-FLOOR NEED are different quantities. The first is everything the campaign writes over its processing run. The second is what has to be resident on disk at once, and is what gets purchased: most intermediates are created and deleted during the run, so only the Key Numbers live-intermediate fraction is resident simultaneously, plus retained releases, raw data and prompt products, scaled by the other-on-floor allowance."
-      - "The first loop year is the data preview as completed, comfortably inside the installed capacity."
+      - "The first operations year is the data preview as completed, comfortably inside the installed capacity."
       - "Tape is cumulative: raw data and every data release are preserved permanently, so the footprint only grows. Purchases start only once the footprint exceeds the tape capacity assumed available on Key Numbers. That capacity figure is UNVERIFIED: it comes from one hedged reading of a shared-facility accounting system, and the facility is multi-tenant, so owning media does not reserve library slots or drive bandwidth. Set it to 0 to see the conservative case, which roughly triples the tape purchase."
       - "Alert Production, DAC/RSP and interactive capacity are local-only obligations that partner facilities do not share; they run on the Kubernetes and interactive fleets rather than on batch, so they are shown against K8s capacity rather than added to batch purchases."
       - "User areas, APDB, sims and misc headroom are carried inside the other on-floor allowance on Key Numbers rather than as separate lines. Network/WAN is not modelled pending measured throughput figures. Every cell on this tab is a formula over Key Numbers."
@@ -1266,7 +1267,7 @@ workbook:
     tab: DF Template
     title: Per-Facility Calculator — fill in the yellow cells for your facility
     tab_color: FFC000
-    loop_year_label: Loop year to evaluate (1-10)
+    loop_year_label: Operations year to evaluate (1-10)
     columns: ["", USDF, France (CC-IN2P3), UK (UKDF), Your DF]
     inputs:
       - {key: share, label: DRP share (aggregate; per-year on Facility Split), format: pct}
