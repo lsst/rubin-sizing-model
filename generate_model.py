@@ -494,7 +494,8 @@ def build_workbook(P: dict, output_path: str | None = None) -> tuple[str, dict]:
                              f"-(MIN({c}{A('survey_years')},{K('retwin')})-1)"
                              f"*MIN({c}{A('survey_years')},{K('retwin')})/2)"),
         "on_raw": lambda c: f"={K('rawcal')}*(COLUMN()-2)/{TB_PER_PB}",
-        "on_prompt": lambda c: f"=({K('t1')}*(COLUMN()-2)+{K('t2')})/{TB_PER_PB}",
+        # Tier 2 (the rolling working set) is on the K8s Weka, costed on the pricing tabs.
+        "on_prompt": lambda c: f"={K('t1')}*(COLUMN()-2)/{TB_PER_PB}",
         "subtotal": lambda c: f"=SUM({c}{A('live_inter')}:{c}{A('on_prompt')})",
         # Shown as its own line rather than folded into the total below, so the
         # allowance is auditable against the itemised datasets it stands in for.
@@ -822,6 +823,12 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
                   + fleet["k8s"]["nodes"] + P["qserv"]["current_nodes"]
                   + fleet["interactive"]["nodes"] + fleet["cassandra"]["nodes"])
 
+    # Historic K8s cohort due this FY, and Prompt Processing's share of it.
+    hist_k8s = (f"IF(AND(COLUMN()+{fy0}-3-{life}>={hist_fy0},"
+                f"COLUMN()+{fy0}-3-{life}<={hist_last}),"
+                f"INDEX({H('hist_k8s')},1,COLUMN()+{fy0}-3-{life}-{hist_fy0 - 1}),0)")
+    pp_hist = f"ROUND({hist_k8s}*{K('pp_now')}/{K('k8s_nodes')},0)"
+
     formulas = {
         "d_years": lambda c: f"={AU}!{c}{A('survey_years')}",
         "d_ch": lambda c: f"={AU}!{c}{A('core_hours')}",
@@ -840,11 +847,24 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
                              f"*{C('ceph')}*{infl(c)}"),
         "t_add": lambda c: f"={AU}!{c}{A('tape_buy')}",
         "t_cost": lambda c: f"={c}{R('t_add')}*{C('tape')}*{infl(c)}",
-        "q_k8s": lambda c: (f"=ROUND({K('k8s_nodes')}*{C('k8s_g')},0)"
-                            f"+IF(AND(COLUMN()+{fy0}-3-{life}>={hist_fy0},"
-                            f"COLUMN()+{fy0}-3-{life}<={hist_last}),"
-                            f"INDEX({H('hist_k8s')},1,"
-                            f"COLUMN()+{fy0}-3-{life}-{hist_fy0 - 1}),0)"
+        # Prompt Processing: its own nodes, bought to need and refreshed by cohort.
+        # Its share of each historic K8s cohort (nodes today / K8s nodes) is
+        # refreshed here and taken out of the general K8s line.
+        "p_need": lambda c: f"={AU}!{c}{A('ap_nodes')}",
+        "p_max": lambda c: f"=MAX({prev(c)}{R('p_max')},{c}{R('p_need')})",
+        "p_growth": lambda c: f"={c}{R('p_max')}-{prev(c)}{R('p_max')}",
+        "p_refresh": lambda c: f"={pp_hist}+{rebuy(c, R('p_nodes'), life)}",
+        "p_nodes": lambda c: f"={c}{R('p_growth')}+{c}{R('p_refresh')}",
+        "p_cost": lambda c: f"={c}{R('p_nodes')}*{C('k8snode')}*{infl(c)}",
+        "w_need": lambda c: f"={K('t2')}",
+        "w_head": lambda c: f"={K('weka_cap')}-{K('weka_used')}-{c}{R('w_need')}",
+        # Shortfall against the pool, plus the working set once per storage lifetime.
+        "w_buy": lambda c: (f"=MAX(0,-{c}{R('w_head')})-MAX(0,-{prev(c)}{R('w_head')})"
+                            f"+IF(MOD(COLUMN()-4,{C('life_s')})=0,{c}{R('w_need')},0)"),
+        "w_cost": lambda c: f"={c}{R('w_buy')}*{C('weka')}*{infl(c)}",
+        # General K8s growth excludes the nodes serving Prompt Processing.
+        "q_k8s": lambda c: (f"=ROUND(({K('k8s_nodes')}-{K('pp_now')})*{C('k8s_g')},0)"
+                            f"+{hist_k8s}-{pp_hist}"
                             f"+{rebuy(c, R('q_k8s'), life)}"),
         "q_k8s_cost": lambda c: f"={c}{R('q_k8s')}*{C('k8snode')}*{infl(c)}",
         "q_need": lambda c: f"={QS}!{c}{Q('nodes_req')}",
@@ -854,10 +874,12 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
         "q_nodes": lambda c: f"={c}{R('q_growth')}+{c}{R('q_refresh')}",
         "q_cost": lambda c: f"={c}{R('q_nodes')}*{C('k8snode')}*{infl(c)}",
         "hw": lambda c: (f"={c}{R('b_cost')}+{c}{R('k_cost')}+{c}{R('t_cost')}"
+                         f"+{c}{R('p_cost')}+{c}{R('w_cost')}"
                          f"+{c}{R('q_k8s_cost')}+{c}{R('q_cost')}"),
         "nodes_svc": lambda c: (f"={base_nodes}"
                                 f"+SUM($C${R('b_growth')}:{c}{R('b_growth')})"
                                 f"+SUM($C${R('q_growth')}:{c}{R('q_growth')})"
+                                f"+SUM($C${R('p_growth')}:{c}{R('p_growth')})"
                                 f"+SUM($C${R('q_k8s')}:{c}{R('q_k8s')})"),
         "hosting": lambda c: f"={c}{R('nodes_svc')}*{C('host')}",
         "overhead": lambda c: f"={c}{R('hw')}*{C('ovh')}+{C('ovhf')}",
@@ -877,6 +899,10 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
         "q_k8s": f"={C('act_k8s_n')}",
         "q_k8s_cost": f"={C('act_k8s_c')}",
         "q_max": f"=MAX({K('qs_nodes')},C{R('q_need')})",
+        # FY2026 is actual requests: no separate Prompt Processing purchase.
+        "p_max": f"={K('pp_now')}",
+        "p_growth": 0,
+        "w_buy": 0,
         "q_growth": f"=MAX(0,C{R('q_need')}-{K('qs_nodes')})",
         "cumulative": f"=C{R('total_m')}",
     }

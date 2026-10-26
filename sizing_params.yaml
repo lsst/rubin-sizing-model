@@ -34,8 +34,12 @@ drp:
 # Prompt Processing, including alerts. Runs on Kubernetes at the USDF.
 # ---------------------------------------------------------------------------
 alert_production:
-  ap_cores: 1188
+  ap_cores: 1700                 # Prompt Processing team, October 2026
   alerts_per_visit: 10000        # Rubin Key Numbers
+  k8s_nodes_today: 25            # K8s nodes serving Prompt Processing now; part of current_fleet.k8s
+  # Working set (the rolling Tier 2 products) is on the K8s Weka; raws are on embargo.
+  k8s_weka_capacity_tb: 2000
+  k8s_weka_used_tb: 500          # used by all tenants today
 
 # ---------------------------------------------------------------------------
 # APDB off-site backup (Cassandra to S3)
@@ -191,6 +195,7 @@ costs_2026_capture:
   k8s_node_usd: 30866            # EPYC 7543P class; also used for Qserv nodes
   ceph_usable_per_tb: 235.052    # $203,320 per enclosure / 865 usable TB
   tape_per_tb: 8.625
+  weka_per_tb: 320               # flash tier; not a 2026 quote
   fy2026_rubin_actuals:          # Rubin USDF requests for FY2026
     batch_nodes: 0
     k8s_nodes: 24
@@ -360,7 +365,7 @@ tex_tables:
       tab: key_numbers
       label_width: '0.55\textwidth'
       caption: "Prompt Processing (including alert distribution), user and staff compute, and APDB inputs (USDF only). These run on Kubernetes, not the batch fleet."
-      rows: [ap_cores, alerts_visit, k8s_cores_node, k8s_nodes, dac_frac, staff_frac,
+      rows: [ap_cores, alerts_visit, pp_now, weka_cap, weka_used, k8s_cores_node, k8s_nodes, dac_frac, staff_frac,
              int_nodes, int_cores, apdb_ref_tb, apdb_ref_visits, cass_nodes, apdb_backup]
     - name: smQservInputs
       tab: key_numbers
@@ -378,7 +383,7 @@ tex_tables:
       tab: cost_inputs
       label_width: '0.55\textwidth'
       caption: "Unit costs and hardware lifetimes used by the cost forecast."
-      rows: [torino, k8snode, ceph, tape, host, ovh, ovhf, fac, life_c, life_s, k8s_g]
+      rows: [torino, k8snode, ceph, tape, weka, host, ovh, ovhf, fac, life_c, life_s, k8s_g]
 
     # ---- projections by operations year--------------------------------------
     - name: smPreops
@@ -394,7 +399,7 @@ tex_tables:
       total: true
       label_width: '0.13\textwidth'
       caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
-      rows: [d_cores, b_nodes, b_cost, k_need, k_buy, k_rebuy, k_cost, t_cost, q_k8s_cost,
+      rows: [d_cores, b_nodes, b_cost, k_need, k_buy, k_rebuy, k_cost, t_cost, p_nodes, p_cost, w_cost, q_k8s_cost,
              q_cost, hw, hosting, overhead, total_m, cumulative]
 
     - name: smCompute
@@ -431,7 +436,7 @@ tex_tables:
       total: true
       label_width: '0.13\textwidth'
       caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
-      rows: [b_nodes, b_cost, k_buy, k_rebuy, k_cost, t_add, t_cost, q_k8s, q_k8s_cost,
+      rows: [b_nodes, b_cost, k_buy, k_rebuy, k_cost, t_add, t_cost, p_nodes, p_cost, w_cost, q_k8s, q_k8s_cost,
              q_nodes, q_cost, hw, hosting, overhead, total_m, cumulative]
 
   comparisons:
@@ -538,6 +543,13 @@ tex_tables:
     - {name: TenYearDisk, tab: pricing_forecast, key: k_cost, at: total, format: usdm}
     - {name: TenYearTape, tab: pricing_forecast, key: t_cost, at: total, format: usdm}
     - {name: TenYearKeights, tab: pricing_forecast, key: q_k8s_cost, at: total, format: usdm}
+    - {name: TenYearPP, tab: pricing_forecast, key: p_cost, at: total, format: usdm}
+    - {name: TenYearPPWeka, tab: pricing_forecast, key: w_cost, at: total, format: usdm}
+    - {name: PPCores, tab: key_numbers, key: ap_cores}
+    - {name: PPNodesToday, tab: key_numbers, key: pp_now}
+    - {name: PPNodes, tab: all_at_usdf, key: ap_nodes, at: DR1}
+    - {name: WekaPerTB, tab: cost_inputs, key: weka, format: usd}
+    - {name: WekaHeadroomTB, tab: pricing_forecast, key: w_head, at: DR1}
     - {name: TenYearQserv, tab: pricing_forecast, key: q_cost, at: total, format: usdm}
     - {name: SplitTenYearTotal, tab: pricing_split, key: total, at: total, format: usdm}
     - {name: SplitTenYearHardware, tab: pricing_split, key: hw, at: total, format: usdm}
@@ -600,7 +612,7 @@ workbook:
           - {key: retwin, label: Release retention window, param: dr1_storage_basis.release_retention_drs, unit: releases, format: int, yellow: true, note: "how many data releases stay on floor"}
           - {key: rawcal, label: Raw + calibration per survey year, param: dr1_storage_basis.raw_plus_calib_tb_per_year, unit: TB, format: int, note: "science + calibration + engineering frames, compressed"}
           - {key: t1, label: Prompt Processing products, Tier 1 per year, param: dr1_storage_basis.prompt_tier1_tb_per_year, unit: TB, format: int, note: "5.6 TB/night x 300 nights, long-term retention"}
-          - {key: t2, label: Prompt Processing products, Tier 2 (rolling), param: dr1_storage_basis.prompt_tier2_tb, unit: TB, format: int, note: "6.0 TB/night x 30-day window"}
+          - {key: t2, label: Prompt Processing products, Tier 2 (rolling), param: dr1_storage_basis.prompt_tier2_tb, unit: TB, format: int, note: "6.0 TB/night x 30-day window; held on the K8s Weka"}
           - {key: other, label: Other on-floor allowance, param: dr1_storage_basis.other_onfloor_fraction, unit: fraction, format: pct, yellow: true, note: "user areas, APDB, sims, misc — applied to the on-floor total"}
       - title: TAPE / ARCHIVE (cumulative — archived data is never deleted)
         rows:
@@ -612,8 +624,11 @@ workbook:
           - {key: tape_owned, label: Tape capacity assumed available to Rubin, param: tape_onfloor.available_capacity_tb, unit: TB, format: int, yellow: true, note: "UNVERIFIED: owned media in a shared library. 0 = no headroom"}
       - title: PROMPT PROCESSING, INCLUDING ALERTS (USDF only — partner facilities do not run it)
         rows:
-          - {key: ap_cores, label: Prompt Processing cores, param: alert_production.ap_cores, unit: cores, format: int, note: "runs nightly on Kubernetes, not on the batch fleet"}
+          - {key: ap_cores, label: Prompt Processing cores, param: alert_production.ap_cores, unit: cores, format: int, yellow: true, note: "runs on Kubernetes, not on the batch fleet"}
           - {key: alerts_visit, label: Alerts per visit, param: alert_production.alerts_per_visit, unit: alerts, format: int, note: "about 7M alerts per night at 700 visits"}
+          - {key: pp_now, label: K8s nodes serving Prompt Processing today, param: alert_production.k8s_nodes_today, unit: nodes, format: int, yellow: true, note: "part of the deployed K8s nodes below; excluded from general K8s growth"}
+          - {key: weka_cap, label: K8s Weka capacity, param: alert_production.k8s_weka_capacity_tb, unit: TB, format: int}
+          - {key: weka_used, label: K8s Weka in use today, param: alert_production.k8s_weka_used_tb, unit: TB, format: int, note: "all tenants"}
           - {key: k8s_cores_node, label: Cores per K8s node, param: current_fleet.k8s.cores_per_node, unit: cores, format: int, yellow: true, note: "planning figure; deployed nodes have 64 threads (DM-54218)"}
       - title: USER / RSP / DAC COMPUTE (USDF only)
         rows:
@@ -691,6 +706,7 @@ workbook:
           - {key: k8snode, label: K8s / Qserv-class node (EPYC 7543P), param: costs_2026_capture.k8s_node_usd, unit: $/node, format: usd, yellow: true, note: "same hardware class serves both roles"}
           - {key: ceph, label: Ceph usable disk, param: costs_2026_capture.ceph_usable_per_tb, unit: $/TB, format: dec2, note: "enclosure cost / usable TB"}
           - {key: tape, label: Tape / archive, param: costs_2026_capture.tape_per_tb, unit: $/TB, format: dec3, note: "archive and backup estimate"}
+          - {key: weka, label: Weka flash, param: costs_2026_capture.weka_per_tb, unit: $/TB, format: usd, yellow: true, note: "not a 2026 quote"}
           - {key: host, label: Hosting per node per year, param: costs.hosting.per_node_per_year, unit: $/node-yr, format: usd, yellow: true, note: "not re-quoted for 2026"}
           - {key: ovh, label: Overhead on hardware, param: costs.hosting.overhead_pct, unit: "%", format: pct, note: "applied to the hardware subtotal"}
           - {key: ovhf, label: "Overhead, fixed annual", param: costs.hosting.overhead_fixed_m, scale: 1000000, unit: $/yr, format: usd}
@@ -747,7 +763,7 @@ workbook:
           - {key: live_inter, label: "On floor: live intermediates (peak)", unit: PB, format: dec1}
           - {key: on_rel, label: "On floor: retained releases (sliding window)", unit: PB, format: dec1}
           - {key: on_raw, label: "On floor: raw + calibration, cumulative", unit: PB, format: dec1}
-          - {key: on_prompt, label: "On floor: Prompt Processing products (Tier 1 cumulative + Tier 2)", unit: PB, format: dec1}
+          - {key: on_prompt, label: "On floor: Prompt Processing products, Tier 1 cumulative", unit: PB, format: dec1}
           - {key: subtotal, label: Subtotal of modelled datasets, unit: PB, format: dec1}
           - {key: other_pb, label: "Other / misc allowance (user areas, APDB, sims)", unit: PB, format: dec1, note: "a percentage of the subtotal above"}
           - {key: onfloor_pb, label: ON-FLOOR DISK NEED (drives purchases), unit: PB, format: dec1, style: bold}
@@ -932,9 +948,21 @@ workbook:
           - {key: k_cost, label: Disk cost, unit: $, format: usd, total: true}
           - {key: t_add, label: Tape / archive added (from All at USDF), unit: TB, format: int, style: link, total: true}
           - {key: t_cost, label: Tape cost, unit: $, format: usd, total: true}
-      - title: K8S AND QSERV PURCHASES
+      - title: PROMPT PROCESSING (K8s nodes and K8s Weka, USDF only)
         rows:
-          - {key: q_k8s, label: K8s nodes purchased (growth + cohort refresh), unit: nodes, format: int, total: true}
+          - {key: p_need, label: Prompt Processing K8s nodes needed, unit: nodes, format: int, style: link}
+          - {key: p_max, label: Prompt Processing nodes in service, unit: nodes, format: int}
+          - {key: p_growth, label: Prompt Processing growth purchases, unit: nodes, format: int, total: true}
+          - {key: p_refresh, label: Prompt Processing refresh due this FY, unit: nodes, format: int, total: true}
+          - {key: p_nodes, label: Prompt Processing nodes purchased, unit: nodes, format: int, total: true}
+          - {key: p_cost, label: Prompt Processing node cost, unit: $, format: usd, total: true}
+          - {key: w_need, label: Prompt Processing working set on K8s Weka, unit: TB, format: int, style: link}
+          - {key: w_head, label: K8s Weka headroom after Prompt Processing, unit: TB, format: int}
+          - {key: w_buy, label: K8s Weka purchased (shortfall + refresh of the working set), unit: TB, format: int, total: true}
+          - {key: w_cost, label: K8s Weka cost, unit: $, format: usd, total: true}
+      - title: OTHER K8S AND QSERV PURCHASES
+        rows:
+          - {key: q_k8s, label: Other K8s nodes purchased (growth + cohort refresh), unit: nodes, format: int, total: true}
           - {key: q_k8s_cost, label: K8s cost, unit: $, format: usd, total: true}
           - {key: q_need, label: Qserv nodes needed (from Qserv tab), unit: nodes, format: int, style: link}
           - {key: q_max, label: Running maximum needed, unit: nodes, format: int}
