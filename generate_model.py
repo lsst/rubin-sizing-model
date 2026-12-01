@@ -91,6 +91,7 @@ DEFAULT_PARAMS = "sizing_params.yaml"
 # Arithmetic, not facility data.
 HOURS_PER_DAY = 24
 TB_PER_PB = 1000
+GB_PER_TB = 1000
 BYTES_PER_TB = 1_000_000_000_000
 PER_BILLION = 1_000_000_000
 PER_MILLION = 1_000_000
@@ -460,6 +461,9 @@ def build_workbook(P: dict, output_path: str | None = None) -> tuple[str, dict]:
         "bytes_written": lambda: f"={B('ds_total')}*{B('yr_scale')}",
         "retained": lambda: f"={B('retained_est')}*{B('yr_scale')}",
         "intermediates": lambda: f"={B('bytes_written')}-{B('retained')}",
+        # RFC-1134 per-night sizes, held per visit (GB) so they follow visits per night.
+        "t1": lambda: f"={B('nights')}*{B('visits')}*{B('t1_visit')}/{GB_PER_TB}",
+        "t2": lambda: f"={B('visits')}*{B('t2_visit')}*{B('t2_days')}/{GB_PER_TB}",
         "batch_nodes": lambda: f"={B('milano')}+{B('torino')}",
         "batch_cores": lambda: f"={B('batch_nodes')}*{B('cores_node')}",
         "milano_eq": lambda: (f"=({B('milano')}+{B('torino')}*{B('speedup')})"
@@ -495,7 +499,8 @@ def build_workbook(P: dict, output_path: str | None = None) -> tuple[str, dict]:
                              f"*MIN({c}{A('survey_years')},{K('retwin')})/2)"),
         "on_raw": lambda c: f"={K('rawcal')}*(COLUMN()-2)/{TB_PER_PB}",
         # Tier 2 (the rolling working set) is on the K8s Weka, costed on the pricing tabs.
-        "on_prompt": lambda c: f"={K('t1')}*(COLUMN()-2)/{TB_PER_PB}",
+        # Tier 1 is kept until the release covering it, so only t1_keep years are on the floor.
+        "on_prompt": lambda c: f"={K('t1')}*MIN(COLUMN()-2,{K('t1_keep')})/{TB_PER_PB}",
         "subtotal": lambda c: f"=SUM({c}{A('live_inter')}:{c}{A('on_prompt')})",
         # Shown as its own line rather than folded into the total below, so the
         # allowance is auditable against the itemised datasets it stands in for.
@@ -880,7 +885,10 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
                                 f"+SUM($C${R('b_growth')}:{c}{R('b_growth')})"
                                 f"+SUM($C${R('q_growth')}:{c}{R('q_growth')})"
                                 f"+SUM($C${R('p_growth')}:{c}{R('p_growth')})"
-                                f"+SUM($C${R('q_k8s')}:{c}{R('q_k8s')})"),
+                                # K8s growth only: q_k8s also carries cohort refresh,
+                                # which replaces nodes rather than adding them.
+                                f"+{C('act_k8s_n')}+(COLUMN()-3)"
+                                f"*ROUND(({K('k8s_nodes')}-{K('pp_now')})*{C('k8s_g')},0)"),
         "hosting": lambda c: f"={c}{R('nodes_svc')}*{C('host')}",
         "overhead": lambda c: f"={c}{R('hw')}*{C('ovh')}+{C('ovhf')}",
         "total": lambda c: f"={c}{R('hw')}+{c}{R('hosting')}+{c}{R('overhead')}",

@@ -155,15 +155,22 @@ costs:
 # ---------------------------------------------------------------------------
 # DR1 storage basis. Source: DRP Resource Usage Estimates, section 1.2.2,
 # storage by dataset type with compression (DM-53697 sizes, lsst_cells_v1,
-# first year of baseline_v5.0.0). The listed types sum to the page's 47 PB.
+# first year of baseline_v5.0.0). The listed types are the page's top 20 (47.45 PB).
 # ---------------------------------------------------------------------------
 dr1_storage_basis:
-  retained_release_pb: 1.6       # visit_image plus standardized catalogues
+  retained_release_pb: 1.6       # release types in the DR1 table: visit_image, deep and template coadds, Scarlet models, catalogues
   live_intermediate_fraction: 0.35   # UNMEASURED: intermediates resident at the campaign peak
   release_retention_drs: 3       # releases kept on the floor
   raw_plus_calib_tb_per_year: 1117   # science, calibration and engineering frames
-  prompt_tier1_tb_per_year: 1680     # 5.6 TB/night x 300 nights (RFC-1134)
-  prompt_tier2_tb: 180               # 6.0 TB/night x 30-day window
+  # RFC-1134 sizes per night at 1000 visits: Tier 1 5.6 TB, Tier 2 6.0 TB.
+  # Held here per visit so they scale with visits per night like the rest.
+  prompt_tier1_gb_per_visit: 5.6
+  # Tier 1 is kept until the data release that re-reduces those exposures
+  # supersedes it ("Keep until DR1", RFC-1134), so only the most recent years
+  # are on the floor (lsst/rubin-sizing-model#1).
+  prompt_tier1_retention_years: 2
+  prompt_tier2_gb_per_visit: 6.0
+  prompt_tier2_window_days: 30       # DMS-REQ-0310
   other_onfloor_fraction: 0.20       # user areas, APDB, simulations, headroom
   # [dataset type, PB compressed, files]
   dataset_types_pb:
@@ -185,6 +192,8 @@ dr1_storage_basis:
     - ["source_unstandardized", 0.327, 37270840]
     - ["object_forced_source_unstandardized", 0.239, 61040677]
     - ["object_unstandardized", 0.204, 1285731]
+    - ["deep_coadd  (RELEASE)", 0.197, 7398852]
+    - ["recalibrated_star_unstandardized", 0.169, 35596260]
 
 # ---------------------------------------------------------------------------
 # 2026 unit costs and FY2026 requests
@@ -359,7 +368,7 @@ tex_tables:
       label_width: '0.55\textwidth'
       caption: "Storage and tape inputs. The campaign total is summed from the DR1 dataset-type breakdown; the live-intermediate fraction is unmeasured. Prompt Processing products share the same disk, so they are included here; Prompt Processing compute is in \\tabref{tab:smServiceInputs}."
       rows: [dp2_out, dp2_rel, bytes_written, retained_est, retained, intermediates, livef, retwin,
-             rawcal, t1, t2, other, installed_pb,
+             rawcal, t1_visit, t1, t1_keep, t2_visit, t2_days, t2, other, installed_pb,
              tape_copies, tape_rel, tape_backup, tape_pre, tape_owned]
     - name: smServiceInputs
       tab: key_numbers
@@ -483,6 +492,8 @@ tex_tables:
     - {name: DPtwoRelPB, tab: key_numbers, key: dp2_rel, format: dec2}
     - {name: BytesWrittenPB, tab: key_numbers, key: bytes_written}
     - {name: RetainedPB, tab: key_numbers, key: retained, format: dec1}
+    - {name: TOneTB, tab: key_numbers, key: t1}
+    - {name: TOneKeep, tab: key_numbers, key: t1_keep}
     - {name: IntermediatesPB, tab: key_numbers, key: intermediates, format: dec1}
     - {name: LiveFrac, tab: key_numbers, key: livef}
     - {name: RetWin, tab: key_numbers, key: retwin}
@@ -605,14 +616,18 @@ workbook:
           - {key: dp2_out, label: DP2 total DRP output (estimate), param: drp.dp2_storage_total_pb, unit: PB, format: dec2, note: "compressed, for the ~30k-visit DP2 list"}
           - {key: dp2_rel, label: DP2 release products (estimate), param: drp.dp2_storage_release_pb, unit: PB, format: dec2}
           - {key: bytes_written, label: DR-era campaign output per survey-yr (BYTES WRITTEN), formula: true, unit: PB, format: dec1, note: "the dataset-type table total below, scaled from the estimate's visit list to one survey year"}
-          - {key: retained_est, label: "  release products in the estimate", param: dr1_storage_basis.retained_release_pb, unit: PB, format: dec1, note: "visit_image compressed + standardized catalogs, for the estimate's visit list"}
+          - {key: retained_est, label: "  release products in the estimate", param: dr1_storage_basis.retained_release_pb, unit: PB, format: dec1, note: "visit_image, deep_coadd (0.197), template_coadd (0.138), Scarlet models and standardized catalogs, compressed, for the estimate's visit list"}
           - {key: retained, label: "  of which release products (RETAINED)", formula: true, unit: PB, format: dec1, note: "scaled to one survey year"}
           - {key: intermediates, label: "  of which intermediates (TRANSIENT)", formula: true, unit: PB, format: dec1, note: "warps, templates, predetection images, footprints"}
           - {key: livef, label: Live-intermediate fraction (HIGH WATERMARK), param: dr1_storage_basis.live_intermediate_fraction, unit: fraction, format: pct, yellow: true, note: "UNMEASURED. Fraction of intermediates on disk at the campaign peak; dominates the disk need"}
           - {key: retwin, label: Release retention window, param: dr1_storage_basis.release_retention_drs, unit: releases, format: int, yellow: true, note: "how many data releases stay on floor"}
           - {key: rawcal, label: Raw + calibration per survey year, param: dr1_storage_basis.raw_plus_calib_tb_per_year, unit: TB, format: int, note: "science + calibration + engineering frames, compressed"}
-          - {key: t1, label: Prompt Processing products, Tier 1 per year, param: dr1_storage_basis.prompt_tier1_tb_per_year, unit: TB, format: int, note: "5.6 TB/night x 300 nights, long-term retention"}
-          - {key: t2, label: Prompt Processing products, Tier 2 (rolling), param: dr1_storage_basis.prompt_tier2_tb, unit: TB, format: int, note: "6.0 TB/night x 30-day window; held on the K8s Weka"}
+          - {key: t1_visit, label: Prompt Processing Tier 1 per visit, param: dr1_storage_basis.prompt_tier1_gb_per_visit, unit: GB, format: dec1, note: "RFC-1134: 5.6 TB/night at 1000 visits"}
+          - {key: t1, label: Prompt Processing products, Tier 1 per year, formula: true, unit: TB, format: int, note: "nights x visits per night x Tier 1 per visit"}
+          - {key: t1_keep, label: Prompt Processing Tier 1 retention, param: dr1_storage_basis.prompt_tier1_retention_years, unit: years, format: int, yellow: true, note: "kept until the data release covering those exposures supersedes them (RFC-1134)"}
+          - {key: t2_visit, label: Prompt Processing Tier 2 per visit, param: dr1_storage_basis.prompt_tier2_gb_per_visit, unit: GB, format: dec1, note: "RFC-1134: 6.0 TB/night at 1000 visits"}
+          - {key: t2_days, label: Prompt Processing Tier 2 window, param: dr1_storage_basis.prompt_tier2_window_days, unit: days, format: int}
+          - {key: t2, label: Prompt Processing products, Tier 2 (rolling), formula: true, unit: TB, format: int, note: "visits per night x Tier 2 per visit x window; held on the K8s Weka"}
           - {key: other, label: Other on-floor allowance, param: dr1_storage_basis.other_onfloor_fraction, unit: fraction, format: pct, yellow: true, note: "user areas, APDB, sims, misc — applied to the on-floor total"}
       - title: TAPE / ARCHIVE (cumulative — archived data is never deleted)
         rows:
@@ -763,7 +778,7 @@ workbook:
           - {key: live_inter, label: "On floor: live intermediates (peak)", unit: PB, format: dec1}
           - {key: on_rel, label: "On floor: retained releases (sliding window)", unit: PB, format: dec1}
           - {key: on_raw, label: "On floor: raw + calibration, cumulative", unit: PB, format: dec1}
-          - {key: on_prompt, label: "On floor: Prompt Processing products, Tier 1 cumulative", unit: PB, format: dec1}
+          - {key: on_prompt, label: "On floor: Prompt Processing products, Tier 1 (until superseded by a DR)", unit: PB, format: dec1}
           - {key: subtotal, label: Subtotal of modelled datasets, unit: PB, format: dec1}
           - {key: other_pb, label: "Other / misc allowance (user areas, APDB, sims)", unit: PB, format: dec1, note: "a percentage of the subtotal above"}
           - {key: onfloor_pb, label: ON-FLOOR DISK NEED (drives purchases), unit: PB, format: dec1, style: bold}
