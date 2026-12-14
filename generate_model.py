@@ -1168,6 +1168,8 @@ def emit_tex(P: dict, maps: dict, workbook: Path, outdir: Path,
             else:
                 cells = [tex_label(r["label"]), tex_escape(r.get("unit", ""))]
                 cells += [tex_value(cell(tab_key, key, 3 + i), fmt) for i in range(ncols)]
+                if total and cells[-1]:
+                    cells[-1] = f"\\textbf{{{cells[-1]}}}"  # set the total column apart
             lines.append(" & ".join(cells) + " \\\\ \\hline")
         lines.append(f"\\end{{longtable}} {d['restore_font']}")
         path = outdir / f"{t['name']}.tex"
