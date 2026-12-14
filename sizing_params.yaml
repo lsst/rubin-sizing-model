@@ -407,7 +407,7 @@ tex_tables:
       tab: pricing_split
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
+      caption: "USDF hardware purchases and spend by operations year with DRP processing shared at the Facility Split shares. Only the USDF is priced; partner facilities buy their own hardware. Batch nodes serve DRP only; Prompt Processing has its own Kubernetes node and Weka lines."
       rows: [d_cores, b_nodes, b_cost, k_need, k_buy, k_rebuy, k_cost, t_cost, p_nodes, p_cost, w_cost, q_k8s_cost,
              q_cost, hw, hosting, overhead, total_m, cumulative]
 
@@ -444,7 +444,7 @@ tex_tables:
       tab: pricing_forecast
       total: true
       label_width: '0.13\textwidth'
-      caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests. Batch nodes serve DRP only; Prompt Processing is in the Kubernetes lines."
+      caption: "USDF hardware purchases and spend by operations year with all processing at the USDF, priced with USDF quotes. The first column uses actual current-year requests. Batch nodes serve DRP only; Prompt Processing has its own Kubernetes node and Weka lines."
       rows: [b_nodes, b_cost, k_buy, k_rebuy, k_cost, t_add, t_cost, p_nodes, p_cost, w_cost, q_k8s, q_k8s_cost,
              q_nodes, q_cost, hw, hosting, overhead, total_m, cumulative]
 

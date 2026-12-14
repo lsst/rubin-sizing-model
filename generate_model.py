@@ -292,6 +292,12 @@ def render_reference(wb, spec, params, widths, rowmap, plan, formulas, ncols,
 
 # ─────────────────────── projection tabs ────────────────────────
 
+def campaign(name):
+    """Header text for a release column. The campaign runs in that FY; the
+    release itself comes out later (DR1 processing starts 2027, ends 2028)."""
+    return f"{name} processing" if name.startswith("DR") else name
+
+
 def projection_header(ws, spec, n_loy, fy0, milestones, header_row):
     """LOY / fiscal-year / milestone header. The first operations year is annotated
     as an actual unless the tab opts out with mark_first_actual: false."""
@@ -302,12 +308,12 @@ def projection_header(ws, spec, n_loy, fy0, milestones, header_row):
         c = 3 + i
         ws.cell(row=header_row, column=c, value=f"LOY{i + 1}").font = BOLD
         ws.cell(row=header_row + 1, column=c, value=f"FY{fy0 + i}").font = BLACK
-        milestone = milestones.get(i + 1, "")
+        milestone = campaign(milestones.get(i + 1, ""))
         if i == 0 and mark_actual:
             milestone = f"{milestone} (actual)" if milestone else "(actual)"
         ws.cell(row=header_row + 2, column=c, value=milestone).font = ITALIC
     ws.cell(row=header_row + 1, column=1, value="Fiscal Year").font = BLACK
-    ws.cell(row=header_row + 2, column=1, value="Release, if annual").font = BLACK
+    ws.cell(row=header_row + 2, column=1, value="Processing campaign, if annual").font = BLACK
     for c in range(1, 3 + n_loy):
         ws.cell(row=header_row, column=c).fill = HDR_FILL
 
@@ -691,7 +697,7 @@ def render_df_template(wb, spec, P, K, AU, A, n_loy, fy0, last_col):
     ws["B3"].font = BLUE
     ws["B3"].fill = YELLOW
     loy = ex["default_loop_year"]
-    milestone = P["milestones_by_loy"].get(loy, "")
+    milestone = campaign(P["milestones_by_loy"].get(loy, ""))
     ws["C3"] = f"LOY{loy} = FY{fy0 + loy - 1}" + (f" = {milestone}" if milestone else "")
     ws["C3"].font = ITALIC
 
@@ -789,7 +795,7 @@ def render_pricing(wb, spec, P, plan, n_loy, fy0, milestones,
     ws.cell(row=2, column=2, value="Unit").font = BOLD
     for i in range(n_loy):
         ws.cell(row=2, column=3 + i, value=f"FY{fy0 + i}").font = BOLD
-        milestone = milestones.get(i + 1, "")
+        milestone = campaign(milestones.get(i + 1, ""))
         ws.cell(row=3, column=3 + i,
                 value=(f"{milestone} (actual)" if i == 0 else milestone)).font = ITALIC
     ws.cell(row=2, column=total_col, value=spec["total_header"]).font = BOLD
